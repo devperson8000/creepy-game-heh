@@ -12,7 +12,7 @@ import {createBackroomsCoop} from './backrooms-coop.js';
 import {createBackroomsTeam} from './backrooms-team.js';
 import {createBackroomsChat} from './backrooms-chat.js';
 import {moveInWorld} from './level.js';
-import {stepPitBalance} from './backrooms-balance.js';
+import {stepPitBalance,resetPitBalance} from './backrooms-balance.js';
 import {createExitCinematic} from './exit-cinematic.js';
 import {drainBattery,beamStrength,BATTERY} from './backrooms-battery.js';
 import {VENT_STAGE} from './monochrome2-exit-layout.js';
@@ -78,6 +78,69 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
   on(el('[data-action="spawn-rig-player"]'),'click',spawnRigTestPlayer);
   on(el('[data-action="switch-rig-control"]'),'click',switchRigControl);
  }
+ // Test lab host (passworded /testmonochrome2 only): closure access for the lab's teleports, forced states and frame hooks.
+ const lab=rigTestEnabled?createLabHost():null;
+ function createLabHost(){
+  const state={god:true,timeScale:1,freezeAI:false,keepRunning:false,onCinematicFinished:null,shot:null},frames=new Set(),before=new Set(),after=new Set();
+  const snap=(w=224)=>{const c=renderer.domElement,t=document.createElement('canvas');t.width=w;t.height=Math.max(1,Math.round(w*c.height/Math.max(1,c.width)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.72);};
+  const host={
+   state,world,camera,renderer,root,el,round,primaryPlayer,cine,
+   get player(){return player;},get encounter(){return encounter;},get m2layer(){return m2layer;},get survivor(){return survivor;},get objectives(){return objectives;},get testPlayer(){return testPlayer;},
+   get paused(){return paused;},get started(){return started;},get captured(){return captured;},get caughtBy(){return caughtBy;},get keys(){return keys;},get hold(){return hold;},
+   get yaw(){return yaw;},get pitch(){return pitch;},
+   look(y,p=0){yaw=y;pitch=T.MathUtils.clamp(p,-1.25,1.25);mainYaw=yaw;mainPitch=pitch;},
+   get time(){return time;},set time(v){time=Number.isFinite(v)?v:time;},
+   get context(){return context;},get master(){return master;},get interactionAudio(){return interactionAudio;},
+   get torchOn(){return torchOn;},setTorch(on){if(on)round.hasTorch=true;torchOn=!!on&&round.hasTorch;el('[data-action="torch"]').setAttribute('aria-pressed',String(torchOn));},
+   get thirdPerson(){return thirdPerson;},setThirdPerson(on){thirdPerson=!!on&&!!survivor.model;mainThirdPerson=thirdPerson;el('[data-action="view"]').textContent=thirdPerson?'First person · V':'Third person · V';},
+   get vhs(){return vhs;},setVhs(on){if(vhs!==!!on)el('[data-action="vhs"]').click();},
+   get muted(){return muted;},
+   toast(text){el('.br-toast').textContent=text;},
+   /** Resume without grabbing the mouse, so the lab's buttons stay clickable. */
+   resume(){if(started&&!paused)return;if(captured||round.phase==='won')host.recover();setPause(false);},
+   halt(){setPause(true);},
+   recover(){captured=false;captureElapsed=0;scareLeft=0;wonShown=false;if(round.phase!=='playing')round.phase='playing';root.classList.remove('br-captured','br-ambush');root.style.setProperty('--capture','0');cine.reset();player.downed=false;player.downedBy=null;keys.clear();el('[data-action="start"]').disabled=false;},
+   /** Back to a fresh Level 0 round at the spawn: round, entities, cutscenes, battery, noise, camera. */
+   resetWorld(){host.recover();cine.reset();encounter.reset();lastInstalled=0;heardPickups.clear();Object.assign(round,createBackroomsRound());round.hasTorch=false;time=0;torchOn=false;el('[data-action="torch"]').setAttribute('aria-pressed','false');for(const p of [primaryPlayer,testPlayer])if(p){Object.assign(p,{...world.map.spawn,y:0,speed:0,sprint:false,crouch:false,battery:1,downed:false,downedBy:null,lost:false,reviveGraceUntil:0});resetPitBalance(p);}player.x=world.map.spawn.x;player.z=world.map.spawn.z;player.y=0;host.look(world.map.spawn.yaw,0);},
+   teleport({x,z,y=0,yaw:turn=yaw,pitch:tilt=0}){player.x=x;player.z=z;player.y=y;player.speed=0;player.sprint=false;player.crouch=false;round.climbing=false;round.ladderHeight=0;round.velocity=0;resetPitBalance(player);host.look(turn,tilt);},
+   /** Press F, as a player would, for the real hold-to-interact path. */
+   press(code){keys.add(code);},release(code){keys.delete(code);},
+   /** The accepted-interaction block of the game loop, for tests that skip the hold. */
+   interact(id){
+    const ventCrawl=id==='vent',accepted=ventCrawl?(round.ventOpen&&round.upperExitOpen&&round.doorOpen):interactRound(round,id);if(!accepted)return false;
+    const pose={x:player.x,z:player.z,yaw,pitch,crouch:!!player.crouch};
+    if(id==='vent-button'){cine.startButton(pose);player.x=VENT_STAGE.x;player.z=VENT_STAGE.z;}
+    if(id==='vent')cine.startCrawl(pose);
+    encounter.interaction?.(player,id);
+    if(id==='flashlight')host.setTorch(true);
+    if(id==='ladder'&&round.climbing){player.x=round.ladder.x;player.z=round.ladder.z+.45;}
+    return true;
+   },
+   /** Fast-forward the monsters without drawing: for the Bacteria's three-minute timer and Monochrome's visits. */
+   simulate(seconds,step=1/30){
+    let left=Math.max(0,seconds),caught=false;
+    while(left>1e-6&&!caught){
+     const dt=Math.min(step,left);left-=dt;time+=dt;
+     const result=encounter.update(dt,time,player,yaw,{paused:false,pitch});
+     if(result.caught&&!state.god){captured=true;caughtBy=result.caughtBy;round.phase='dead';caught=true;}
+     if(result.downedIds?.length&&!state.god){player.downed=true;player.downedBy=result.downs?.[0]?.by??null;}
+    }
+    return {caught,time};
+   },
+   onFrame(fn){frames.add(fn);return()=>frames.delete(fn);},onBeforeRender(fn){before.add(fn);return()=>before.delete(fn);},onAfterRender(fn){after.add(fn);return()=>after.delete(fn);},
+   /** One thumbnail of the next frame that is drawn. */
+   shot(width=224){return new Promise(resolve=>{state.shot={width,resolve};});},
+   frame(dt){
+    if(state.god)player.reviveGraceUntil=Infinity;else if(player.reviveGraceUntil===Infinity)player.reviveGraceUntil=0;
+    if(state.keepRunning&&paused&&started&&!captured&&round.phase==='playing')setPause(false);
+    for(const f of frames)f(dt);
+   },
+   beforeRender(dt){for(const f of before)f(dt);},
+   afterRender(){for(const f of after)f();if(state.shot){const s=state.shot;state.shot=null;try{s.resolve(snap(s.width));}catch{s.resolve(null);}}},
+   dispose(){frames.clear();before.clear();after.clear();state.shot?.resolve?.(null);state.shot=null;}
+  };
+  return host;
+ }
   beam.target=beamTarget;
  el('[data-action="view"]').hidden=survivor.pending;el('[data-action="torch"]').setAttribute('aria-pressed',String(torchOn));
  if(classic){el('[data-action="distract"]').hidden=true;el('.br-help').innerHTML='WASD MOVE · SHIFT RUN · F INTERACT<br>Q / E BALANCE · CTRL CROUCH · LMB TORCH';}
@@ -110,7 +173,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
  function toggleSound(){muted=!muted;if(master)master.gain.setTargetAtTime(muted?0:.23,context.currentTime,.08);el('[data-action="sound"]').textContent=muted?'Sound off':'Sound on';el('[data-action="sound"]').setAttribute('aria-pressed',String(!muted));if(!muted)initAudio();}
  on(el('[data-action="sound"]'),'click',toggleSound);
  on(document,'keydown',e=>{if(e.target.closest?.('input,select,textarea'))return;if(e.code==='KeyV'&&!e.repeat){toggleView();return;}if(e.code==='KeyQ'&&!classic&&!e.repeat){e.preventDefault();distract();return;}if(e.code==='Escape'&&!e.repeat){e.preventDefault();if(started)setPause(!paused);return;}if(e.code==='KeyM'&&!e.repeat){toggleSound();return;}if(e.target.closest?.('button,a,input'))return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyF','KeyE','KeyQ','ControlLeft','ControlRight'].includes(e.code)){e.preventDefault();if(!paused)keys.add(e.code);}});
- on(document,'keyup',e=>keys.delete(e.code));on(window,'blur',()=>{if(started&&!paused&&!captured)setPause(true);});on(document,'visibilitychange',()=>{if(document.hidden&&started)setPause(true);});
+ on(document,'keyup',e=>keys.delete(e.code));on(window,'blur',()=>{if(!lab&&started&&!paused&&!captured)setPause(true);});on(document,'visibilitychange',()=>{if(!lab&&document.hidden&&started)setPause(true);});
  const look=(dx,dy)=>{if(paused)return;yaw-=dx*.0021;pitch=T.MathUtils.clamp(pitch-dy*.0021,-1.25,1.25);};
  let hadPointerLock=false;on(document,'pointerlockchange',()=>{const locked=document.pointerLockElement===renderer.domElement;if(hadPointerLock&&!locked&&!paused&&!captured)setPause(true);hadPointerLock=locked;});
  on(document,'mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);});
@@ -120,11 +183,11 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
  for(const button of root.querySelectorAll('[data-key]')){on(button,'pointerdown',e=>{e.preventDefault();if(paused)return;keys.add(button.dataset.key);button.setPointerCapture(e.pointerId);});for(const event of ['pointerup','pointercancel','lostpointercapture'])on(button,event,()=>keys.delete(button.dataset.key));}
  function resize(){const w=container.clientWidth,h=container.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();post.resize(w,h);}on(window,'resize',resize);resize();
  camera.rotation.order='YXZ';let previous=performance.now();
- renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min(.1,(now-previous)/1000);previous=now;if(lobby)return;let focusTarget=null;
+ renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min(.1,(now-previous)/1000)*(lab?lab.state.timeScale:1);previous=now;if(lobby)return;let focusTarget=null;lab?.frame(dt);
   if(rigTestEnabled){if(rigTestActive){testYaw=yaw;testPitch=pitch;}else{mainYaw=yaw;mainPitch=pitch;}}
   player.speed=0;player.sprint=false;
   {const own=net?.player;cine.holdHands(own?.ropeClimb&&own.ropeRef?ropeHands(own.ropeRef,own.rescueTime??0,own.y??0):null);}
-  const cineStep=cine.update(paused?0:dt);if(cineStep.event==='finished'&&!net&&round.phase==='playing'){round.phase='won';wonShown=true;keys.clear();setPause(true);}
+  const cineStep=cine.update(paused?0:dt);if(cineStep.event==='finished'&&!net&&round.phase==='playing'){if(lab?.state.onCinematicFinished)lab.state.onCinematicFinished();else{round.phase='won';wonShown=true;keys.clear();setPause(true);}}
   if(net){const previousTorch=round.hasTorch,prevX=player.x,prevZ=player.z,typing=!!document.activeElement?.closest('.br-team-chat');
    net.step(dt,{forward:Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),right:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),yaw,pitch,lean:Number(keys.has('KeyE'))-Number(keys.has('KeyQ')),crouch:keys.has('ControlLeft')||keys.has('ControlRight'),sprint:keys.has('ShiftLeft')||keys.has('ShiftRight'),torch:torchOn,paused:paused||typing||!net.connected||cine.active,...(m2?{voiceLevel:client.voice?.noiseLevel??0,voiceSequence:++voiceSeq}:{})});
    Object.assign(round,net.view());Object.assign(player,net.player);time=net.state.elapsed;distance+=Math.hypot(player.x-prevX,player.z-prevZ);
@@ -157,7 +220,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
   const charge=player.battery??1;if(charge<=0&&torchOn){torchOn=false;el('[data-action="torch"]').setAttribute('aria-pressed','false');el('.br-toast').textContent='The flashlight battery is dead.';}
   batteryEl.hidden=!round.hasTorch||paused||cine.active;batteryEl.style.setProperty('--charge',String(Math.max(0,Math.min(1,charge))));batteryEl.classList.toggle('br-battery-low',charge<BATTERY.lowAt);root.classList.toggle('br-cinematic',cine.active);
   beam.visible=torchOn&&charge>0&&!captured;beam.intensity=28*beamStrength(charge,time);beam.position.copy(camera.position);const aim=camera.getWorldDirection(new T.Vector3());beamTarget.position.copy(camera.position).addScaledVector(aim,8);
-  if(!captured&&round.phase==='playing'){const result=net&&!net.host?encounter.replicate(net.monsters,time,player,yaw,paused,dt):encounter.update(dt,time,player,yaw,{paused:net?!net.connected:paused,targets:net?Object.values(net.state.players):null,voices:m2&&net?net.voiceLevels():null,pitch});if(m2&&result.downedIds?.length&&(!net||net.host)){if(net)net.hit(result.downedIds,result.downs);else{player.downed=true;player.downedBy=result.downs?.[0]?.by??null;}}if(result.scare){scareLeft=.65;root.classList.add('br-ambush');}if(result.caught&&(!net||net.host)){if(net)net.finish(result.caughtBy);caughtBy=result.caughtBy;captured=true;round.phase='dead';keys.clear();document.exitPointerLock?.();}}
+  if(!captured&&round.phase==='playing'){const result=lab?.state.freezeAI?{caught:false,scare:false,ready:true,downedIds:[]}:net&&!net.host?encounter.replicate(net.monsters,time,player,yaw,paused,dt):encounter.update(dt,time,player,yaw,{paused:net?!net.connected:paused,targets:net?Object.values(net.state.players):null,voices:m2&&net?net.voiceLevels():null,pitch});if(m2&&result.downedIds?.length&&(!net||net.host)){if(net)net.hit(result.downedIds,result.downs);else{player.downed=true;player.downedBy=result.downs?.[0]?.by??null;}}if(result.scare){scareLeft=.65;root.classList.add('br-ambush');}if(result.caught&&(!net||net.host)){if(net)net.finish(result.caughtBy);caughtBy=result.caughtBy;captured=true;round.phase='dead';keys.clear();document.exitPointerLock?.();}}
   if(!paused&&scareLeft>0){scareLeft=Math.max(0,scareLeft-dt);if(!scareLeft)root.classList.remove('br-ambush');}
   if(captured&&!paused){captureElapsed+=dt;root.style.setProperty('--capture',String(Math.min(1,captureElapsed/1.1)));root.classList.add('br-captured');if(captureElapsed>=(m2?m2layer.scareSeconds+.35:1.3))setPause(true);}
   if(net)net.publish(encounter);
@@ -165,10 +228,12 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
   for(const p of round.parts)if(p.taken&&!heardPickups.has(p.id)){heardPickups.add(p.id);interactionAudio?.play('pickup',{...p,y:.1});}
   if(round.installed>lastInstalled)interactionAudio?.play('build',{...round.ladder,y:round.installed*.64-.3});lastInstalled=round.installed;
   objectives.update(time,dt,{targetId:focusTarget,progress:hold,exit:cineStep.exit,climbing:net?Object.values(net.state.players).filter(p=>p.ropeClimb).map(p=>p.id):null});const [title,hint]=roundObjective(round,player);el('[data-objective]').textContent=title;el('.br-objective small').textContent=net?.player.ropeClimb?'Climbing rescue rope…':net?.player.exitReady?'Waiting for the rest of the team at the exit…':hint;
-  world.update(time,player,reduced.matches);const scareShown=m2&&m2layer.frame({dt,player,voice:net?.voiceLevels?.()[client.id]??0,distance:encounter.telegraphDistance,mode:encounter.mode,paused});if(scareShown)m2layer.renderScare(renderer);else post.render(cine.scene??world.scene,camera,time,{vhs,reduced:reduced.matches});const seconds=Math.floor(time);el('[data-clock]').textContent=`${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+  lab?.beforeRender(dt);world.update(time,player,reduced.matches);const scareShown=m2&&m2layer.frame({dt,player,voice:net?.voiceLevels?.()[client.id]??0,distance:encounter.telegraphDistance,mode:encounter.mode,paused});if(scareShown)m2layer.renderScare(renderer);else post.render(cine.scene??world.scene,camera,time,{vhs,reduced:reduced.matches});lab?.afterRender();const seconds=Math.floor(time);el('[data-clock]').textContent=`${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
  });
- function dispose(){if(disposed)return;disposed=true;cine.dispose();lobby?.dispose();net?.dispose();team?.dispose();chat?.dispose();if(net){client.voice?.dispose();void client.close();document.body.classList.remove('br-network','br-coop-game');}renderer.setAnimationLoop(null);for(const remove of listeners)remove();for(const n of audioNodes){n.stop?.();n.disconnect();}encounter.dispose();m2layer?.dispose();interactionAudio?.dispose();objectives.dispose();survivor.dispose();testSurvivor?.dispose();beam.removeFromParent();beamTarget.removeFromParent();void context?.close();post.dispose();world.dispose();renderer.dispose();renderer.domElement.remove();root.remove();}
+ function dispose(){if(disposed)return;disposed=true;lab?.dispose();labUi?.dispose?.();cine.dispose();lobby?.dispose();net?.dispose();team?.dispose();chat?.dispose();if(net){client.voice?.dispose();void client.close();document.body.classList.remove('br-network','br-coop-game');}renderer.setAnimationLoop(null);for(const remove of listeners)remove();for(const n of audioNodes){n.stop?.();n.disconnect();}encounter.dispose();m2layer?.dispose();interactionAudio?.dispose();objectives.dispose();survivor.dispose();testSurvivor?.dispose();beam.removeFromParent();beamTarget.removeFromParent();void context?.close();post.dispose();world.dispose();renderer.dispose();renderer.domElement.remove();root.remove();}
  on(window,'pagehide',dispose,{once:true});el('[data-action="start"]').focus();
  if(net)setPause(false);else if(new URLSearchParams(location.search).has('join'))setTimeout(()=>{if(!disposed)multiplayer();},0);
- return {net,team,m2layer,variant,get lobby(){return lobby;},world,camera,renderer,get player(){return player;},primaryPlayer,get testPlayer(){return testPlayer;},round,objectives,survivor,get testSurvivor(){return testSurvivor;},encounter,get rigTestActive(){return rigTestActive;},spawnRigTestPlayer,switchRigControl,get paused(){return paused;},get vhs(){return vhs;},dispose};
+ let labUi=null;
+ if(lab)void import('./monochrome2-test-lab.js').then(({installMonochrome2TestLab})=>{if(!disposed)labUi=installMonochrome2TestLab(lab,{spawnRigPlayer:spawnRigTestPlayer,switchRigControl});}).catch(error=>{console.error(error);el('.br-toast').textContent='The Monochrome 2 test lab could not load.';});
+ return {net,team,m2layer,variant,get lobby(){return lobby;},world,camera,renderer,get player(){return player;},primaryPlayer,get testPlayer(){return testPlayer;},round,objectives,survivor,get testSurvivor(){return testSurvivor;},encounter,get rigTestActive(){return rigTestActive;},spawnRigTestPlayer,switchRigControl,get paused(){return paused;},get vhs(){return vhs;},lab,dispose};
 }

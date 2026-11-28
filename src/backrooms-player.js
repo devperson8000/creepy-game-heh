@@ -36,5 +36,5 @@ export function createBackroomsPlayer(scene,{url=null,onError=()=>{}}={}){
  // First person never draws your own body: looking down must not show the suit or the inside of it.
  root.visible=thirdPerson;}
  function dispose(){if(disposed)return;disposed=true;mixer?.stopAllAction();if(model){mixer?.uncacheRoot(model);const skeletons=new Set();model.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const skeleton of skeletons)skeleton.dispose();}if(held){held=false;release(url);}root.removeFromParent();}
- return {root,ready,update,dispose,get model(){return model;},get error(){return error;},get pending(){return !url;}};
+ return {root,ready,update,dispose,get model(){return model;},get error(){return error;},get pending(){return !url;},get clip(){return active?.getClip().name??null;},get clips(){return [...actions.keys()];},get poseRig(){return poseRig;}};
 }

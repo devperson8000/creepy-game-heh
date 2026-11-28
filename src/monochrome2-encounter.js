@@ -118,7 +118,7 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
  return {
   slot,bacteriaSlot,reserved:reservedEntities(),space,get ready(){return Promise.all([ready,bReady,lowerReady]).then(()=>undefined);},get bacteriaOnline(){return bOnline;},
   simulation:{state,clear:baseNav.clear,noise:n=>{emit(n);return true;}},
-  get actor(){return actor;},get entityState(){return entityState();},
+  get actor(){return actor;},get lowerActor(){return lowerActor;},get bacteriaActor(){return bActor;},get audio(){return audio;},brains:{monochrome:brain,lower:lowerBrain,bacteria},get entityState(){return entityState();},
   /** Co-op snapshot payload: Monochrome live, bacteria still reserved. */
   snapshot(){return {monochrome:entityState(),monochromeLower:lowerEntityState(),bacteria:bOnline?bacteriaState():null};},
   get telegraphDistance(){return telegraphDistance;},
