@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
- MONOCHROME2_DURATION,MONOCHROME2_DIALOGUE,sampleMonochrome2,sampleMonochrome2Actors,
+ MONOCHROME2_DURATION,MONOCHROME2_TV_FILM_DURATION,MONOCHROME2_DIALOGUE,sampleMonochrome2,sampleMonochrome2Actors,
  monochrome2RampY,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING
 } from '../src/monochrome2-intro-timeline.js';
 import {MONOCHROME2_SHELVES,monochrome2CollisionViolations} from '../src/monochrome2-collision.js';
@@ -19,6 +19,20 @@ test('the intro moves from the street to the two-line title in the intended orde
  ];
  for(const [time,shot] of expected)assert.equal(sampleMonochrome2(time).shot,shot);
  assert.equal(MONOCHROME2_DURATION,78);
+});
+
+test('the TV teaser cuts exactly as the lead reaches the bottom of the stairs',()=>{
+ assert.equal(MONOCHROME2_TV_FILM_DURATION,44.2);
+ const before=sampleMonochrome2Actors(MONOCHROME2_TV_FILM_DURATION-.01)[0];
+ const bottom=sampleMonochrome2Actors(MONOCHROME2_TV_FILM_DURATION)[0];
+ assert.ok(before.z>-39.92,'the preceding moment is still on the final stair');
+ assert.equal(bottom.z,-39.92);
+ assert.equal(bottom.y,-2.62);
+ assert.equal(bottom.clip,'Idle');
+ assert.equal(sampleMonochrome2(MONOCHROME2_TV_FILM_DURATION).shot,'ear-listen');
+ const runtime=readFileSync(new URL('../src/monochrome2-intro.js',import.meta.url),'utf8');
+ assert.ok(runtime.includes('Math.min(MONOCHROME2_TV_FILM_DURATION,time)'),'the embedded render stops at the stair-bottom frame');
+ assert.ok(runtime.includes('duration:embedded?MONOCHROME2_TV_FILM_DURATION:MONOCHROME2_DURATION'),'only TV playback receives the shorter duration');
 });
 
 test('the real Backrooms map flashes as a 0.15-second opening background cut, then only occasionally',()=>{
