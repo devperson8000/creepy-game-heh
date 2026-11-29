@@ -4,7 +4,7 @@ import {loadPlayerAvatarAsset,createPlayerAvatar} from './player-avatar.js';
 import {createBackroomsWorld} from './backrooms-world.js';
 import {createCreature,applyRunning} from './creature.js';
 import {MONOCHROME2_SHELVES} from './monochrome2-collision.js';
-import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2DialogueDuration,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING} from './monochrome2-intro-timeline.js';
+import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,MONOCHROME2_TV_FILM_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2DialogueDuration,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING} from './monochrome2-intro-timeline.js';
 import './monochrome2-intro.css';
 
 function createMonochrome2Runtime({embedded=false,renderer:providedRenderer=null}={}){
@@ -737,7 +737,7 @@ function renderEmbedded(time){
   renderer.setScissorTest(false);renderer.autoClear=true;renderer.clear(true,true,true);
   renderer.setViewport(0,78,1024,576);
   renderer.setScissor(0,78,1024,576);renderer.setScissorTest(true);
-  update(Math.max(0,Math.min(MONOCHROME2_DURATION,time)));
+  update(Math.max(0,Math.min(MONOCHROME2_TV_FILM_DURATION,time)));
  }finally{
   renderer.setRenderTarget(previousTarget);renderer.setViewport(previousViewport);renderer.setScissor(previousScissor);
   renderer.setScissorTest(previousScissorTest);renderer.autoClear=previousAutoClear;
@@ -750,7 +750,7 @@ function setFilmMuted(value){
  muted=!!value;audio?.setMuted(muted);
  if(muted&&window.speechSynthesis){narrationEpoch++;window.speechSynthesis.cancel();activeSpeechCue=null;subtitle.classList.remove('visible');if(subtitlePlane)subtitlePlane.visible=false;}
 }
-return {ready,dispose:cleanup,render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:MONOCHROME2_DURATION};
+return {ready,dispose:cleanup,render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:embedded?MONOCHROME2_TV_FILM_DURATION:MONOCHROME2_DURATION};
 }
 
 export function startMonochrome2Intro(){return createMonochrome2Runtime();}
