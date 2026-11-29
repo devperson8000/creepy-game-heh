@@ -45,13 +45,20 @@ export function createContext(env,{signal,cleanups,notes,shots}){
   },
   frames(count=1){return new Promise((resolve,reject)=>{let n=0;const off=env.onFrame(()=>{if(signal.aborted){off();reject(new TestStopped());return;}if(++n>=count){off();resolve(n);}});});},
   /** Wait until `check()` is truthy; fail with `message` after `sim` seconds of game time. */
-  async until(check,{sim=10,message='Condition never became true',every=1}={}){
-   let waited=0;
-   for(;;){
-    if(check())return waited;
-    if(waited>=sim)fail(message+' (waited '+fmt(waited,1)+' s)');
-    await ctx.frames(every);waited+=env.lastDt?.()??.016;
-   }
+  until(check,{sim=10,message='Condition never became true',every=1}={}){
+   return new Promise((resolve,reject)=>{
+    let acc=0,n=0;const t0=env.realNow(),limit=Math.max(30,sim*40+30)*1000;
+    const finish=(off,fn)=>{off();fn();};
+    const off=env.onFrame(dt=>{
+     if(signal.aborted)return finish(off,()=>reject(new TestStopped()));
+     if(!env.paused())acc+=dt;
+     if(++n%every)return;
+     let ok=false;try{ok=check();}catch(e){return finish(off,()=>reject(e));}
+     if(ok)return finish(off,()=>resolve(acc));
+     if(acc>=sim)return finish(off,()=>reject(new TestFailure(message+' (waited '+fmt(acc,1)+' s of game time)')));
+     if(env.realNow()-t0>limit)finish(off,()=>reject(new TestFailure('The game stalled: '+message)));
+    });
+   });
   },
   /** Take a thumbnail of the next drawn frame and attach it to the result. */
   async shot(label){const url=await env.shot();if(url)shots.push({label,url});return url;}

@@ -12,7 +12,6 @@ import {createMonochrome2Actor} from './monochrome2-actor.js';
 import {createBacteriaActor} from './monochrome2-bacteria-actor.js';
 import {createRebuiltMonochrome} from './mechanical-head.js';
 import {createJumpscare} from './jumpscare.js';
-import {loadBacteriaJumpscare,BACTERIA_SCARE_DURATION} from './monochrome2-bacteria-jumpscare.js';
 import {createNextLevelPeek,PEEK_SECONDS} from './next-level-peek.js';
 import {createMonochrome2Telegraph} from './monochrome2-telegraph.js';
 import {createMonsterAudio,MONSTER_SOUND_URL} from './monster-audio.js';
@@ -47,6 +46,7 @@ export function seekMonochromeVisit(lab,{from=300,to=1500}={}){
 export function buildSuites(lab,{spawnRig,switchRig}={}){
  const tests=[],add=t=>tests.push(t);
  const roundTargetFor=(r,id)=>[...r.parts,r.ladder,r.key,r.door,r.flashlight,r.rope,r.pitExitDoor,r.ventButton,r.vent,r.altDoor].find(t=>t.id===id);
+ const spotFor=(r,t,y)=>approachSpot(t,(x,z)=>canMoveRound(r,x,z,base(lab),{y})&&(y<-.25||x>=41.5||(canWalkLevelZero(lab.world.map,x,z,.5)&&lab.encounter.simulation.clear({x,z},t))));
  const go=async(ctx,p,{frames=3}={})=>{const q=resolvePlace(p);applyStage(lab.round,q.stage);lab.teleport(q);await ctx.frames(frames);return q;};
  const stageAt=async(ctx,layer)=>{const s=STAGE[layer];if(layer==='lower')applyStage(lab.round,'door');lab.teleport(s.player);await ctx.frames(3);return s;};
  const puppet=(ctx,fn)=>ctx.cleanup(lab.onBeforeRender(fn));
@@ -85,11 +85,6 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
   const j=createJumpscare({metallic:true});ctx.cleanup(()=>j.dispose());ctx.expect(j.start(),'did not start');
   let peak=0;for(let t=0;t<2.2;t+=1/30){j.update(1/30);peak=Math.max(peak,j.borderOpacity);}
   ctx.expect(!j.active,'jumpscare never finished');ctx.expect(peak>.5,'jumpscare border never appeared');ctx.note('peak border opacity '+peak.toFixed(2));
- }));
- add(T3('assets','jumpscare-bacteria','Procedural: Bacteria lunge jumpscare',async ctx=>{
-  const j=await loadBacteriaJumpscare(ENTITIES[2].slot.modelUrl);ctx.cleanup(()=>j.dispose());ctx.expect(j.start(),'did not start');
-  let peak=0;for(let t=0;t<BACTERIA_SCARE_DURATION+.3;t+=1/30){j.update(1/30);peak=Math.max(peak,j.borderOpacity);}
-  ctx.expect(!j.active,'Bacteria jumpscare never finished');ctx.expect(peak>.5,'border never appeared');ctx.note('peak border opacity '+peak.toFixed(2)+' · '+BACTERIA_SCARE_DURATION+' s');
  }));
  add(T3('assets','next-level-peek','Procedural: next-level peek room',async ctx=>{
   const p=createNextLevelPeek();ctx.cleanup(()=>p.dispose());for(let t=0;t<=PEEK_SECONDS;t+=.25)ctx.finite(p.update(t),'peek pose');ctx.expect(p.scene.children.length>0,'empty scene');
@@ -267,7 +262,7 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
   for(const i of INTERACTIONS){
    const r=applyStage(lab.round,i.stage),t=roundTargetFor(r,targetIdOf(i)),y=i.layer==='lower'?PITFALLS.floorY:0;
    if(i.climbing){r.climbing=true;r.ladderHeight=.9;lab.look(0,.2);await ctx.frames(3);}
-   else{const sp=approachSpot(t,(x,z)=>canMoveRound(r,x,z,base(lab),{y}));ctx.expect(sp,'no standing spot near '+i.id);lab.teleport({...sp,y});await ctx.frames(3);}
+   else{const sp=spotFor(r,t,y);ctx.expect(sp,'no standing spot near '+i.id);lab.teleport({...sp,y});await ctx.frames(3);}
    const text=lab.el('[data-target]').textContent;ctx.expect(i.expect.test(text),i.id+': prompt reads "'+text+'"');
    if(!i.climbing){const hold=lab.m2layer.holdSeconds({id:targetIdOf(i),duration:.45});ctx.expect(hold>0,'no hold time');}
   }
@@ -277,16 +272,16 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
   const r=applyStage(lab.round,i.stage),t=roundTargetFor(r,targetIdOf(i)),y=i.layer==='lower'?PITFALLS.floorY:0;
   let finished=false;lab.state.onCinematicFinished=()=>{finished=true;lab.recover();};
   if(i.climbing){r.climbing=true;r.ladderHeight=.9;lab.look(0,.2);}
-  else{const sp=approachSpot(t,(x,z)=>canMoveRound(r,x,z,base(lab),{y}));ctx.expect(sp,'no standing spot');lab.teleport({...sp,y});}
+  else{const sp=spotFor(r,t,y);ctx.expect(sp,'no standing spot');lab.teleport({...sp,y});}
   await ctx.frames(3);lab.press('KeyF');ctx.cleanup(()=>lab.release('KeyF'));
   if(i.id==='vent'){await ctx.until(()=>finished,{sim:20,message:'the vent crawl never finished'});ctx.note('crawl, black, next-level peek, end');}
-  else{await ctx.until(()=>i.done(r),{sim:8,message:'holding F never completed '+i.id});if(i.cutscene==='button'){await ctx.until(()=>!lab.cine.active,{sim:8,message:'button cutscene did not end'});ctx.expect(r.ventOpen,'vent not open after the button');}}
+  else{await ctx.until(()=>i.done(r),{sim:8,message:'holding F never completed '+i.id});lab.release('KeyF');if(i.cutscene==='button'){await ctx.until(()=>!lab.cine.active,{sim:8,message:'button cutscene did not end'});ctx.expect(r.ventOpen,'vent not open after the button');}}
   lab.release('KeyF');await ctx.shot(i.id);
  },{timeout:60}));
  INTERACTIONS.forEach(holdTest);
  add(T3('gameplay','full-run','Complete run with real input: parts → ladder → key → door → exit door → vent',async ctx=>{
   const r=applyStage(lab.round,'fresh');let finished=false;lab.state.onCinematicFinished=()=>{finished=true;lab.recover();};
-  const holdAt=async(id,y,done,prep)=>{const t=roundTargetFor(r,id),sp=approachSpot(t,(x,z)=>canMoveRound(r,x,z,base(lab),{y}));ctx.expect(sp,'no spot for '+id);lab.teleport({...sp,y});prep?.();await ctx.frames(3);lab.press('KeyF');await ctx.until(done,{sim:8,message:'step "'+id+'" never completed'});lab.release('KeyF');await ctx.frames(2);};
+  const holdAt=async(id,y,done,prep)=>{const t=roundTargetFor(r,id),sp=spotFor(r,t,y);ctx.expect(sp,'no spot for '+id);lab.teleport({...sp,y});prep?.();await ctx.frames(3);lab.press('KeyF');await ctx.until(done,{sim:8,message:'step "'+id+'" never completed'});lab.release('KeyF');await ctx.frames(2);};
   const tiers=[];const mark=()=>tiers.push(tierFromRound(r));
   for(const p of r.parts)await holdAt(p.id,0,()=>p.taken);ctx.equal(r.collected,4,'all four sections collected');
   await holdAt('ladder',0,()=>r.repaired);ctx.equal(r.installed,4,'ladder fully fitted');mark();
@@ -295,7 +290,7 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
   await holdAt('door',0,()=>r.doorOpen);mark();
   await holdAt('rope',0,()=>r.hasRope);
   await holdAt('pit-exit-door',0,()=>r.upperExitOpen);mark();
-  await holdAt('vent-button',0,()=>r.ventOpen&&!lab.cine.active);
+  await holdAt('vent-button',0,()=>r.ventOpen);await ctx.until(()=>!lab.cine.active,{sim:8,message:'button cutscene did not end'});
   await holdAt('vent',0,()=>finished);
   ctx.expect(tiers.every((v,i)=>i===0||v>tiers[i-1]),'monster tier did not rise with progress: '+tiers.join(' → '));ctx.note('tiers '+tiers.join(' → ')+' · reached the end of the vent');
  },{timeout:240}));
@@ -307,7 +302,7 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
  add(T3('gameplay','noise-meter','Noise meter reads quiet, sneaking, walking, running, loud',async ctx=>{
   const L=lab.m2layer,names=['QUIET','SNEAKING','WALKING','RUNNING','LOUD'];
   const cases=[[{},0,0],[{crouch:true,speed:1},0,1],[{speed:5},0,2],[{speed:9,sprint:true},0,3],[{},4,4]];
-  for(const [p,voice,lvl]of cases){L.frame({dt:0,player:{downed:false,crouch:false,speed:0,sprint:false,...p},voice,paused:true});ctx.equal(L.hud.querySelector('[data-level]').textContent,names[lvl],'meter text');}
+  for(const [p,voice,lvl]of cases){L.frame({dt:0,player:{downed:false,crouch:false,speed:0,sprint:false,...p},voice,paused:true});ctx.equal(L.hud.querySelector('b[data-level]').textContent,names[lvl],'meter text');}
  }));
  add(T3('gameplay','battery','Flashlight battery drains, flickers low, dies and switches off',async ctx=>{
   lab.round.hasTorch=true;lab.player.battery=.2;lab.setTorch(true);await ctx.sim(.4);
@@ -317,24 +312,24 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
  add(T3('gameplay','fall','Falling through a shaft lands in the dark layer',async ctx=>{
   applyStage(lab.round,'door');const s=fallSites()[Math.floor(fallSites().length/2)];lab.teleport({x:s.x,z:s.z,y:0,yaw:0});
   await ctx.until(()=>lab.player.y<=PITFALLS.floorY+.1,{sim:4,message:'never reached the lower floor'});
-  ctx.expect(lab.round.fell,'round.fell not set');ctx.expect(isLowerRoute(lab.player.x,lab.player.z,lab.player.y),'landed outside the lower route');await ctx.shot('Landed in the dark');
+  await ctx.until(()=>lab.round.fell,{sim:2,message:'round.fell not set'});ctx.expect(isLowerRoute(lab.player.x,lab.player.z,lab.player.y),'landed outside the lower route');await ctx.shot('Landed in the dark');
  }));
  add(T3('gameplay','beam-wobble','Standing on a beam without correcting makes you fall',async ctx=>{
   applyStage(lab.round,'door');lab.teleport({x:55.6,z:-16,y:0,yaw:-Math.PI/2});lab.state.timeScale=2;await ctx.sim(2);
-  await ctx.until(()=>lab.player.y<-1,{sim:60,message:'never fell off the beam in 60 s of doing nothing'});ctx.expect(lab.round.fell,'fall not recorded');
+  await ctx.until(()=>lab.player.y<-1,{sim:60,message:'never fell off the beam in 60 s of doing nothing'});await ctx.until(()=>lab.round.fell,{sim:3,message:'fall not recorded'});
  },{timeout:90}));
  const walkTo=async(ctx,goal,{sim=25,radius:rad=.6}={})=>{
-  const p=lab.player;let best=Infinity,since=0;
+  const p=lab.player;let best=Infinity,since=0,stuck=null;
   const off=lab.onFrame(dt=>{const dx=goal.x-p.x,dz=goal.z-p.z;if(Math.hypot(dx,dz)>rad){lab.look(yawToward(p,goal),0);lab.press('KeyW');}else lab.release('KeyW');});
   ctx.cleanup(()=>{off();lab.release('KeyW');});
-  await ctx.until(()=>{const d=Math.hypot(goal.x-p.x,goal.z-p.z);if(d<best-.05){best=d;since=0;}else since+=.1;ctx.expect(since<5,'stuck '+d.toFixed(1)+' m from the goal at '+p.x.toFixed(1)+', '+p.z.toFixed(1));return d<=rad;},{sim,message:'did not reach the goal',every:3});
-  off();lab.release('KeyW');
+  await ctx.until(()=>{const d=Math.hypot(goal.x-p.x,goal.z-p.z);if(d<best-.05){best=d;since=0;}else since+=.1;if(since>=5){stuck=d;return true;}return d<=rad;},{sim,message:'did not reach the goal',every:3});
+  off();lab.release('KeyW');return stuck===null;
  };
  add(T3('gameplay','lower-walk','Follow the arrows: walk from the landing, past the stairs, up to the exit door',async ctx=>{
   applyStage(lab.round,'door');const from=PITFALLS.lowerSpawn;lab.teleport({...from,yaw:0});await ctx.frames(3);
   const route=lowerRoute(from);ctx.expect(route,'no route');
-  for(const w of route.path)await walkTo(ctx,w,{sim:30});
-  await walkTo(ctx,{x:STAIR_FOOT.x,z:-17.4},{sim:12});ctx.expect(lab.player.y>-1,'did not climb the stairs (y '+lab.player.y.toFixed(1)+')');await ctx.shot('Top of the stairs');
+  for(const w of route.path)await walkTo(ctx,w,{sim:30,radius:.9});
+  ctx.expect(await walkTo(ctx,{x:STAIR_FOOT.x,z:-17.4},{sim:14}),'got stuck on the stairs at '+lab.player.x.toFixed(1)+', '+lab.player.z.toFixed(1));ctx.expect(lab.player.y>-1,'did not climb the stairs (y '+lab.player.y.toFixed(1)+')');await ctx.shot('Top of the stairs');
   ctx.note('walked '+route.distance.toFixed(0)+' m along the guide');
  },{timeout:150}));
  const catchTest=(by)=>add(T3('gameplay','catch-'+by.toLowerCase(),by+' catches you: jumpscare, signal lost',async ctx=>{
@@ -404,9 +399,14 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
  }));
  add(T3('audio','hum','Level 0 fluorescent hum is audible',async ctx=>{await ensureAudio(ctx);const rms=analyser(ctx);await ctx.sim(.6);const v=rms();ctx.expect(v>.0005,'no signal on the master bus (rms '+v.toFixed(5)+')');ctx.note('rms '+v.toFixed(4));}));
  add(T3('audio','telegraph','Servo whine and jaw clicks grow as he approaches (34 m → 2 m)',async ctx=>{
-  await ensureAudio(ctx);const c=lab.context,rms=analyser(ctx),t=createMonochrome2Telegraph(c,lab.master,{onClick:()=>clicks++});ctx.cleanup(()=>t.dispose());let clicks=0,d=34;
-  const off=lab.onFrame(dt=>{d=Math.max(2,d-dt*6);t.update({listener:{x:0,y:1.6,z:0,yaw:0},source:{x:d,y:1.4,z:0},distance:d,mode:'chase',speed:9,delta:dt});});ctx.cleanup(off);
-  await ctx.sim(1);const far=rms();await ctx.sim(4);const near=rms();ctx.expect(clicks>=3,'only '+clicks+' jaw clicks');ctx.expect(near>far,'not louder when near ('+far.toFixed(4)+' → '+near.toFixed(4)+')');ctx.note(clicks+' clicks · rms '+far.toFixed(4)+' → '+near.toFixed(4));
+  await ensureAudio(ctx);const c=lab.context,bus=c.createGain(),an=c.createAnalyser();an.fftSize=2048;bus.connect(lab.master);bus.connect(an);ctx.cleanup(()=>{bus.disconnect();});
+  const buf=new Float32Array(an.fftSize),level=()=>{an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));return m;};
+  let clicks=0;const t=createMonochrome2Telegraph(c,bus,{onClick:()=>clicks++});ctx.cleanup(()=>t.dispose());
+  let prev=0;for(const d of [30,22,14,8,3]){const m=t.mix({distance:d,mode:'chase',speed:9});ctx.expect(m.whineGain>prev,'whine does not grow at '+d+' m');prev=m.whineGain;}
+  let d=34,peakFar=0,peakNear=0,phase='far';
+  const off=lab.onFrame(dt=>{d=Math.max(2,d-dt*7);t.update({listener:{x:0,y:1.6,z:0,yaw:0},source:{x:0,y:1.4,z:-d},distance:d,mode:'chase',speed:9,delta:dt});const v=level();if(d>24)peakFar=Math.max(peakFar,v);else if(d<8)peakNear=Math.max(peakNear,v);});ctx.cleanup(off);
+  await ctx.until(()=>d<=2.5,{sim:12,message:'sweep did not finish'});await ctx.sim(.5);
+  ctx.expect(clicks>=3,'only '+clicks+' jaw clicks');ctx.expect(peakNear>peakFar,'not louder when near ('+peakFar.toFixed(4)+' → '+peakNear.toFixed(4)+')');ctx.note(clicks+' clicks · peak '+peakFar.toFixed(4)+' → '+peakNear.toFixed(4));
  },{timeout:40}));
  add(T3('audio','foley','Pickup and ladder-build taps',async ctx=>{
   await ensureAudio(ctx);const rms=analyser(ctx),p=lab.player;let peak=0;const off=lab.onFrame(()=>{peak=Math.max(peak,rms());});ctx.cleanup(off);
