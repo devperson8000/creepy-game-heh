@@ -1,4 +1,7 @@
 export const MONOCHROME2_DURATION=78;
+// The TV teaser ends on the first frame the survivor reaches the stair bottom.
+// The standalone /monochrome2 cinematic keeps its full 78-second runtime.
+export const MONOCHROME2_TV_FILM_DURATION=44.2;
 
 export const MONOCHROME2_DIALOGUE=[
  {id:'basement',at:.8,end:4.15,speaker:'LEAD',voice:'lead',text:'That place was a nightmare. I cannot believe we got out.',rate:.97,pitch:1},
