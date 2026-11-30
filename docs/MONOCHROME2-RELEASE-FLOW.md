@@ -6,10 +6,8 @@
 |---|---|---|
 | `/` | Monochrome 1 | Monochrome 2: the cinematic and edit once, then Level 0 |
 | `/monochrome1` | Monochrome 1 | Monochrome 1 (the "Original game" link in Level 0 goes here) |
-| `/monochrome2` | the cinematic as a preview; its Enter button counts down | same as `/` (returning players are moved to `/`) |
-| `/monochrome2/play` | the sealed screen, which waits for the release | same as `/` (kept so old invite links work) |
 
-`/backrooms`, `/secretroom`, `/sunnychen` and `/testmonochrome2` are unchanged.
+The standalone `/monochrome2`, `/monochrome2/play`, `/testhalloween`, `/sunnychen` and `/secretroom` pages have been removed. The Secret Room behind the in-game noclip wall remains embedded in Monochrome gameplay. The separate protected `/testmonochrome2` tester route and `/backrooms` game remain.
 
 ## What a visitor gets after the release
 
@@ -54,12 +52,11 @@ The Monochrome 1 menu panel is a live `DD : HH : MM : SS` countdown to the relea
 
 - **Release time:** `src/monochrome2-release-time.js` (`MONOCHROME2_RELEASE_AT`). The `MONOCHROME2_RELEASE_AT` environment variable in Vercel overrides it without a deploy; the server clock decides.
 - **The edit:** put the finished video in `public/` (for example `public/video/monochrome2-edit.mp4`) and set `src` in `src/monochrome2-edit.js`. Until then the flow skips straight from the cinematic to Level 0. One file in a ZIP upload must be under 90 MB.
-- **Preview before the release:** `PREVIEW_BEFORE_RELEASE` in `src/monochrome-entry.js` (`false` shows the sealed screen at `/monochrome2` instead).
 - **The decision table:** `src/monochrome-entry.js` (pure, covered by `tests/monochrome-release-flow.test.js`).
 
 ## Not covered
 
-- The server clock is only read when a Monochrome 2 address loads. A player already inside Monochrome 1 at `/` keeps playing; their menu panel flips to "Monochrome 2 is out" and links to `/`.
+- The server clock is only read when the root address loads. A player already inside Monochrome 1 at `/` keeps playing; their menu panel flips to "Monochrome 2 is out" and links to `/`.
 - Backgrounding the tab during the cinematic lets its clock keep running, so it can be skipped past that way.
 - Someone already inside a Monochrome 1 game at `/` is never pulled out; only the menu opens by itself.
 - The release gate hides the page, not the shipped code.
