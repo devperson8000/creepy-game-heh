@@ -1,8 +1,6 @@
 import {isBackroomsPath} from './backrooms-route.js';
 import {isSecretRoomPath} from './secretroom-route.js';
 import {isSunnyChenPath} from './sunnychen-route.js';
-import {isMonochrome2PlayPath} from './monochrome2-route.js';
-const isMonochrome2Path=location.pathname==='/monochrome2'||location.pathname==='/monochrome2/';
 const isMonochrome2TestPath=location.pathname==='/testmonochrome2'||location.pathname==='/testmonochrome2/';
 if(isMonochrome2TestPath){
  void import('./monochrome2-test-gate.js').then(({startMonochrome2TestGate})=>startMonochrome2TestGate()).catch(error=>{console.error(error);const message=document.querySelector('#error');if(message){message.hidden=false;message.style.display='block';message.textContent='The Monochrome 2 test gate could not load.';}});
@@ -10,12 +8,8 @@ if(isMonochrome2TestPath){
  void import('./sunnychen.js').then(({startSunnyChen})=>{window.sunnyChen=startSunnyChen();}).catch(error=>{console.error(error);const message=document.querySelector('#error');if(message){message.hidden=false;message.style.display='block';message.textContent='The Sunny Chen page could not load.';}});
 }else if(isSecretRoomPath(location.pathname)){
  void import('./secretroom.js').then(({startSecretRoom})=>{const autoEnter=new URLSearchParams(location.search).get('entry')==='1';window.secretroom=startSecretRoom(document.querySelector('#scene'),{autostart:autoEnter});}).catch(error=>{console.error(error);const message=document.querySelector('#error');if(message){message.hidden=false;message.style.display='block';message.textContent='The secret room could not start. Please enable WebGL and reload.';}});
-}else if(isMonochrome2PlayPath(location.pathname)){
- void import('./monochrome2-play.js').then(({startMonochrome2Play})=>startMonochrome2Play()).then(game=>{window.monochrome2=game;}).catch(error=>{console.error(error);const message=document.querySelector('#error');if(message){message.hidden=false;message.style.display='block';message.textContent='Monochrome 2 could not start. Please enable WebGL and reload.';}});
-}else if(isMonochrome2Path){
- void import('./monochrome2-intro.js').then(async({startMonochrome2Intro})=>{const runtime=startMonochrome2Intro();window.monochrome2Intro=runtime;const {installMonochrome2Handoff}=await import('./monochrome2-handoff.js');installMonochrome2Handoff(runtime);}).catch(error=>{console.error(error);const message=document.querySelector('#error');if(message){message.hidden=false;message.textContent='The MONOCHROME 2 intro could not start. Please enable WebGL and reload.';}});
 }else if(!isBackroomsPath(location.pathname)){
- void import('./main.js');
+ void import('./monochrome-front.js').then(({startFront})=>startFront());
 }else{
  import('./backrooms.js').then(({startBackrooms})=>{window.backrooms=startBackrooms(document.querySelector('#scene'));}).catch(error=>{console.error(error);const message=document.querySelector('#error');message.style.display='block';message.hidden=false;message.textContent='Level 0 could not start. Please enable WebGL and reload.';});
 }

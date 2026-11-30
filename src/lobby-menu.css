@@ -70,3 +70,19 @@
  .lobby-coming-soon{animation:none;transition:none}
  .lobby-coming-soon::before,.lobby-coming-soon-signal i{animation:none}
 }
+
+/* Monochrome 2 countdown */
+.lobby-countdown{display:flex;align-items:flex-end;gap:7px;margin:16px 0 2px;font-variant-numeric:tabular-nums}
+.lobby-countdown[hidden]{display:none}
+.lobby-countdown-cell{display:grid;gap:6px;justify-items:center;min-width:48px}
+.lobby-countdown-cell b{font:500 clamp(26px,3vw,38px)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:#e7ebe4;text-shadow:0 0 18px #cfd8c622}
+.lobby-countdown-cell i{font:normal 7px/1 ui-monospace,monospace;letter-spacing:.2em;color:#69796d}
+.lobby-countdown-sep{padding-bottom:15px;font:300 clamp(20px,2.2vw,28px)/1 ui-monospace,monospace;color:#5a6a5e}
+.lobby-coming-soon-local{margin-top:5px!important;font:8px/1.6 ui-monospace,monospace;letter-spacing:.16em;color:#8d9a90}
+.lobby-coming-soon-local[hidden]{display:none}
+.lobby-coming-soon[data-state="near"] .lobby-countdown-cell b{color:#f0dc9a}
+.lobby-coming-soon[data-state="near"] .lobby-coming-soon-kicker,.lobby-coming-soon[data-state="opening"] .lobby-coming-soon-kicker,.lobby-coming-soon[data-state="open"] .lobby-coming-soon-kicker{color:#cfe0c6}
+.lobby-coming-soon[data-state="opening"] .lobby-countdown-cell b{color:#cfe0c6}
+.lobby-play-monochrome2{width:100%;margin-top:16px}
+.lobby-play-monochrome2[hidden]{display:none}
+@media(max-width:720px){.lobby-countdown{gap:5px}.lobby-countdown-cell{min-width:40px}}

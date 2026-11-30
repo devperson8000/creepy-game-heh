@@ -3,7 +3,7 @@ const password=process.env.HALLOWEEN_TEST_PASSWORD||await readFile('work/hallowe
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']}),page=await browser.newPage({viewport:{width:1150,height:760}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low',reducedMotion:true,volume:0})));
 try{
- await page.goto(base);await page.locator('#lobby-singleplayer').waitFor();assert.equal(await page.getByRole('button',{name:'Test Halloween Gameplay',exact:true}).count(),0);
+ await page.goto(base+'/monochrome1');await page.locator('#lobby-singleplayer').waitFor();assert.equal(await page.getByRole('button',{name:'Test Halloween Gameplay',exact:true}).count(),0);
  await page.goto(base+'/testhalloween');const dialog=page.getByRole('dialog',{name:'Halloween test access'});await dialog.waitFor();assert.equal(await page.locator('#halloween-test-hub').count(),0);
  await dialog.getByLabel('Password',{exact:true}).fill('incorrect');await dialog.getByRole('button',{name:'Unlock tests'}).click();await page.getByText('Incorrect password. Try again.',{exact:true}).waitFor();assert.equal(await page.locator('#halloween-test-hub').count(),0);
  await dialog.getByLabel('Password',{exact:true}).fill(password);await dialog.getByRole('button',{name:'Unlock tests'}).click();await page.getByRole('button',{name:'Test new gameplay',exact:true}).click();

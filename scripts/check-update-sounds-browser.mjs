@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}),page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto(process.env.GAME_TEST_URL||'http://localhost:5182');
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5182')+'/monochrome1');
  const result=await page.evaluate(async()=>{
   const starts=[],stops=[],decoded=[],envelopes=[],bytesToUrl=new WeakMap(),arrayBuffer=Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer=async function(){const bytes=await arrayBuffer.call(this);bytesToUrl.set(bytes,this.url);return bytes;};

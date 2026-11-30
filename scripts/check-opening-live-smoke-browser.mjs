@@ -3,7 +3,7 @@ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTAB
 await page.addInitScript(()=>localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low',volume:0,reducedMotion:false})));
 try{
  const releaseResponse=page.waitForResponse(r=>r.url().includes('/api/halloween-release'));
- await page.goto(process.env.GAME_TEST_URL||'http://localhost:4173');const response=await releaseResponse,released=response.ok()&&(await response.json()).released;
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:4173')+'/monochrome1');const response=await releaseResponse,released=response.ok()&&(await response.json()).released;
  if(released){
   await page.locator('.opening-canvas').waitFor({timeout:20000});assert.equal(await page.locator('#lobby-singleplayer').count(),0);
   const bounds=await page.locator('.opening-skip').boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=390&&bounds.y+bounds.height<=844);

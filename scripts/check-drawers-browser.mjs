@@ -4,7 +4,7 @@ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTAB
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low',reducedMotion:true})));
 try{
- await page.goto(process.env.GAME_TEST_URL||'http://localhost:5173');await page.locator('#lobby-singleplayer').click();await page.waitForFunction(()=>!!window.monochrome);
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1');await page.locator('#lobby-singleplayer').click();await page.waitForFunction(()=>!!window.monochrome);
  await page.evaluate(()=>{monochrome.renderer.render=()=>{};document.querySelector('.arrival-skip')?.click();});await page.waitForFunction(()=>!monochrome.arrival.active);
  await page.evaluate(()=>{const g=monochrome,update=g.world.update;g.world.update=(...args)=>{update(...args);g.world.scene.updateMatrixWorld(true);};g.ui.hideScreen();g.renderer.domElement.focus();g.run.boardsOpen=true;});
  for(let cabinet=0;cabinet<12;cabinet++)for(const row of [2,1,0]){

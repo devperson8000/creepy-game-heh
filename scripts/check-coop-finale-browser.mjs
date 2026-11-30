@@ -7,7 +7,7 @@ await context.addInitScript(()=>{try{localStorage.setItem('monochrome.settings',
 if(peer)await context.addInitScript(servers=>{const Peer=RTCPeerConnection;window.RTCPeerConnection=class extends Peer{constructor(config){super({...config,iceServers:servers});}};},JSON.parse(process.env.VOICE_TEST_ICE_SERVERS));
 const host=await context.newPage();let guest;
 try{
- await host.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/?mode=coop-test');const popup=context.waitForEvent('page');await host.locator('#test-launch').click();guest=await popup;await guest.waitForLoadState();
+ await host.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1?mode=coop-test');const popup=context.waitForEvent('page');await host.locator('#test-launch').click();guest=await popup;await guest.waitForLoadState();
  await Promise.all([host,guest].map(p=>p.waitForSelector('.in-waiting-room',{timeout:45000})));
  await Promise.all([host,guest].map(p=>p.evaluate(()=>monochromeTest.waitingRoom.renderer.setAnimationLoop(null))));
  await host.waitForFunction(()=>!document.querySelector('#lobby-start').disabled);await host.locator('#lobby-start').click({force:true});

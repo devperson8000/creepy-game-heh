@@ -17,7 +17,7 @@ await context.addInitScript(()=>{
 });
 const host=await context.newPage();let guest;
 try{
- await host.goto(origin+'/?mode=coop-test');
+ await host.goto(origin+'/monochrome1?mode=coop-test');
  const popup=context.waitForEvent('page');await host.locator('#test-launch').click();guest=await popup;await guest.waitForLoadState();
  await Promise.all([host,guest].map(p=>p.waitForSelector('.in-waiting-room',{timeout:45000})));
  assert.equal(await context.pages().length,2);

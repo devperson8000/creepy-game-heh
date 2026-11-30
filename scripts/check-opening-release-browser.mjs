@@ -7,7 +7,7 @@ let state='before';await page.route('**/api/halloween-release',route=>state==='o
 const base=process.env.GAME_TEST_URL||'http://localhost:5173';
 async function normalMenu(){await page.locator('#lobby-singleplayer').waitFor({timeout:8000});assert.equal(await page.locator('.opening-sequence,.opening-canvas').count(),0);assert.equal(voices.length,0);}
 try{
- await page.goto(base);await normalMenu();console.log('PASS before Halloween: direct menu, no opening/audio, visitor date cannot unlock it');
+ await page.goto(base+'/monochrome1');await normalMenu();console.log('PASS before Halloween: direct menu, no opening/audio, visitor date cannot unlock it');
  state='offline';await page.reload();await normalMenu();console.log('PASS unavailable release signal leaves opening postponed');
  state='released';await page.reload();await page.locator('.opening-canvas').waitFor({timeout:15000});assert.equal(await page.locator('#lobby-singleplayer').count(),0);
  await page.keyboard.down('Space');await page.locator('.is-title').waitFor({timeout:5000});await page.keyboard.up('Space');await page.locator('#lobby-singleplayer').waitFor({timeout:12000});assert.equal(voices.length,4);assert.deepEqual(errors,[]);

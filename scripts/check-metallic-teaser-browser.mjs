@@ -5,7 +5,7 @@ const base=process.env.GAME_TEST_URL||'http://localhost:5173';
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']});
 const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto(base);await page.locator('#lobby-singleplayer').waitFor();
+ await page.goto(base+'/monochrome1');await page.locator('#lobby-singleplayer').waitFor();
  const result=await page.evaluate(async()=>{
   const {createMetallicTeaserVoice}=await import('/src/teaser-metallic-voice.js');
   const rate=44100,length=rate/2;

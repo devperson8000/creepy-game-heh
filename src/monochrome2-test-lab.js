@@ -47,7 +47,7 @@ export function installMonochrome2TestLab(lab,{spawnRigPlayer,switchRigControl}=
   <div class="m2-suite">GO TO A PLACE</div><div class="m2-tool"><select data-t="place">${places}</select><button data-t="go">Teleport</button></div>
   <div class="m2-suite">UNLOCK PROGRESS</div><div class="m2-tool">${STAGES.map(s=>`<button data-stage="${s}">${s}</button>`).join('')}</div>
   <div class="m2-suite">TIME AND MONSTERS</div><div class="m2-tool"><button data-t="t180">Jump to Bacteria (${BACTERIA.spawnDelay} s)</button><button data-t="tvisit">Jump to Monochrome visit</button><button data-t="skip30">Fast-forward 30 s</button><button data-t="reset">Reset round</button></div>
-  <div class="m2-suite">CUTSCENES AND SCARES</div><div class="m2-tool"><button data-t="scare">Monochrome jumpscare</button><button data-t="hurt">Bacteria hit</button><button data-t="intro">Open intro cinematic ↗</button></div>
+  <div class="m2-suite">CUTSCENES AND SCARES</div><div class="m2-tool"><button data-t="scare">Monochrome jumpscare</button><button data-t="bscare">Bacteria jumpscare</button><button data-t="hurt">Bacteria hit (red flash)</button><button data-t="intro">Open intro cinematic ↗</button></div>
   <p class="m2-note">L toggles this panel. Esc frees the mouse. Each test tab has Run buttons per item and a suite button.</p>`;
  }
  function drawSuite(id){
@@ -92,6 +92,7 @@ export function installMonochrome2TestLab(lab,{spawnRigPlayer,switchRigControl}=
   if(t==='skip30')lab.simulate(30);
   if(t==='reset')lab.resetWorld();
   if(t==='scare'){lab.encounter.audio?.jumpscare?.();lab.m2layer.scare();}
+  if(t==='bscare')lab.m2layer.scareBacteria();
   if(t==='hurt')lab.m2layer.hurt();
   if(t==='intro')window.open('/monochrome2','_blank');
  }

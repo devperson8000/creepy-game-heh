@@ -7,7 +7,7 @@ const page=await browser.newPage({viewport:{width:1200,height:800}}),errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 try{
  await page.addInitScript(()=>localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low'})));
- await page.goto(process.env.GAME_TEST_URL||'http://localhost:5173');
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1');
  await page.locator('#lobby-singleplayer').click();await page.waitForFunction(()=>!!window.monochrome);
  await page.evaluate(()=>{monochrome.renderer.setPixelRatio(.5);monochrome.renderer.setSize(innerWidth,innerHeight);});
  await page.evaluate(()=>document.querySelector('.arrival-skip')?.click());await page.waitForFunction(()=>!monochrome.arrival.active);

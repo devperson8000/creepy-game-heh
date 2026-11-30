@@ -8,7 +8,7 @@ try{
  await host.goto(base+'/testhalloween');await host.getByLabel('Password',{exact:true}).fill(password);await host.getByRole('button',{name:'Unlock tests'}).click();await host.getByRole('button',{name:'Play with friends',exact:true}).click();
  await host.frameLocator('#halloween-test-frame').locator('#lobby-player-name').waitFor({timeout:30000});frame=host.frames().find(f=>f!==host.mainFrame());
  await frame.fill('#lobby-player-name','Halloween host');await frame.fill('#lobby-create-name',name);await frame.click('#lobby-create');await frame.waitForSelector('.in-waiting-room',{timeout:30000});await frame.evaluate(()=>document.querySelector('#waiting-terminal-button').click());
- await guest.goto(base);await guest.click('#lobby-multiplayer');await guest.fill('#lobby-player-name','Halloween guest');
+ await guest.goto(base+'/monochrome1');await guest.click('#lobby-multiplayer');await guest.fill('#lobby-player-name','Halloween guest');
  const row=guest.locator('.lobby-list-row').filter({hasText:name});await row.getByRole('button',{name:'Enter lobby'}).click({timeout:30000});
  await frame.getByRole('button',{name:'Approve',exact:true}).click({timeout:30000});await guest.waitForSelector('.in-waiting-room',{timeout:30000});await guest.evaluate(()=>document.querySelector('#waiting-terminal-button').click());await guest.click('#lobby-ready');
  await frame.waitForFunction(()=>!document.querySelector('#lobby-start')?.disabled);await frame.click('#lobby-start');await Promise.all([frame,guest].map(p=>p.waitForFunction(()=>!!window.monochrome,null,{timeout:45000})));

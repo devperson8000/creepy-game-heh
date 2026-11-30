@@ -7,7 +7,7 @@ await page.addInitScript(()=>{
  const observer=new MutationObserver(()=>{const title=document.querySelector('#arrival');if(title?.style.getPropertyValue('--arrival-title')==='1'&&!titleCuts.length)titleCuts.push(performance.now());});document.addEventListener('DOMContentLoaded',()=>observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['style']}));
 });
 try{
- await page.goto(process.env.GAME_TEST_URL||'http://localhost:5183');await page.locator('#lobby-singleplayer').click();
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5183')+'/monochrome1');await page.locator('#lobby-singleplayer').click();
  await page.waitForFunction(()=>titleCuts.length===1&&titleHits.length===1,null,{timeout:30000});
  const hit=await page.evaluate(()=>({hits:titleHits,cuts:titleCuts,opacity:getComputedStyle(document.querySelector('.arrival-title')).opacity}));
  assert.equal(hit.opacity,'1');assert.ok(Math.abs(hit.hits[0].at-hit.cuts[0])<20,'sound start and instant title occur in the same rendered update');assert.ok(hit.hits[0].offset>.037&&hit.hits[0].offset<.04,'skip the uploaded WAV leading silence');

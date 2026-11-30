@@ -1,7 +1,7 @@
 import {FINALE_DURATION} from '../src/finale-state.js';
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
-const previewUrl=new URL('?mode=finale',process.env.GAME_TEST_URL||'http://localhost:5173').href;
+const previewUrl=new URL('/monochrome1?mode=finale',process.env.GAME_TEST_URL||'http://localhost:5173').href;
 const page=await browser.newPage({viewport:{width:1200,height:800}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
  const started=Date.now();await page.goto(previewUrl);await page.waitForFunction(()=>window.monochromeFinale?.ready);

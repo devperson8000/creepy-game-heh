@@ -12,6 +12,7 @@ import {createMonochrome2Actor} from './monochrome2-actor.js';
 import {createBacteriaActor} from './monochrome2-bacteria-actor.js';
 import {createRebuiltMonochrome} from './mechanical-head.js';
 import {createJumpscare} from './jumpscare.js';
+import {loadBacteriaJumpscare,BACTERIA_SCARE_DURATION} from './monochrome2-bacteria-jumpscare.js';
 import {createNextLevelPeek,PEEK_SECONDS} from './next-level-peek.js';
 import {createMonochrome2Telegraph} from './monochrome2-telegraph.js';
 import {createMonsterAudio,MONSTER_SOUND_URL} from './monster-audio.js';
@@ -85,6 +86,11 @@ export function buildSuites(lab,{spawnRig,switchRig}={}){
   const j=createJumpscare({metallic:true});ctx.cleanup(()=>j.dispose());ctx.expect(j.start(),'did not start');
   let peak=0;for(let t=0;t<2.2;t+=1/30){j.update(1/30);peak=Math.max(peak,j.borderOpacity);}
   ctx.expect(!j.active,'jumpscare never finished');ctx.expect(peak>.5,'jumpscare border never appeared');ctx.note('peak border opacity '+peak.toFixed(2));
+ }));
+ add(T3('assets','jumpscare-bacteria','Procedural: Bacteria lunge jumpscare',async ctx=>{
+  const j=await loadBacteriaJumpscare(ENTITIES[2].slot.modelUrl);ctx.cleanup(()=>j.dispose());ctx.expect(j.start(),'did not start');
+  let peak=0;for(let t=0;t<BACTERIA_SCARE_DURATION+.3;t+=1/30){j.update(1/30);peak=Math.max(peak,j.borderOpacity);}
+  ctx.expect(!j.active,'Bacteria jumpscare never finished');ctx.expect(peak>.5,'border never appeared');ctx.note('peak border opacity '+peak.toFixed(2)+' · '+BACTERIA_SCARE_DURATION+' s');
  }));
  add(T3('assets','next-level-peek','Procedural: next-level peek room',async ctx=>{
   const p=createNextLevelPeek();ctx.cleanup(()=>p.dispose());for(let t=0;t<=PEEK_SECONDS;t+=.25)ctx.finite(p.update(t),'peek pose');ctx.expect(p.scene.children.length>0,'empty scene');

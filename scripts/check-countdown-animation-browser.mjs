@@ -20,7 +20,7 @@ async function context({seconds=309,width=1440,reduced=false,confirmed=true,volu
  await page.clock.install({time:new Date(start)});await page.clock.pauseAt(new Date(start+1000));
  await page.route('**/api/halloween-release',async route=>confirmed?route.fulfill({json:releaseStatus(await page.evaluate(()=>Date.now()))}):route.abort());
  const delivered=confirmed?page.waitForResponse(r=>r.url().endsWith('/api/halloween-release')&&r.status()===200):null;
- await page.goto(base);await page.locator('.halloween-countdown').waitFor();
+ await page.goto(base+'/monochrome1');await page.locator('.halloween-countdown').waitFor();
  if(delivered)await (await delivered).finished();await page.clock.runFor(300);
  return {context,page};
 }

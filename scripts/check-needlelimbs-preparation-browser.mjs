@@ -28,7 +28,7 @@ try{
  const stopped=await page.evaluate(()=>{const before=stops;audio.pause();return stops-before;});assert.ok(stopped>=2,'pause cancels dialogue and future monster audio');
  await page.evaluate(()=>audio.update(8.2,{muted:true}));await page.waitForFunction(()=>gains.some(g=>g.lastTarget===0));await page.evaluate(()=>{audio.dispose();audio.dispose();});
  await page.addInitScript(()=>localStorage.setItem('monochrome.recovered-footage.2026','1'));
- await page.goto(base);await page.locator('#lobby-singleplayer').waitFor();assert.equal(await page.getByRole('button',{name:'Recovered footage / Tape 02',exact:true}).count(),0);
+ await page.goto(base+'/monochrome1');await page.locator('#lobby-singleplayer').waitFor();assert.equal(await page.getByRole('button',{name:'Recovered footage / Tape 02',exact:true}).count(),0);
  assert.equal(await page.locator('.opening-sequence').count(),0,'unwritten intro does not obstruct the menu');
  for(const width of [390,320]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
  assert.deepEqual(errors,[]);console.log('PASS: mechanical head previews, staged scene, no fake Needlelimbs fallback, loading/skip cleanup, actual reply audio, mute, cancellation, removed replay button, desktop/390/320px menu and no browser exceptions.');

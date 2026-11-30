@@ -161,6 +161,7 @@ export const ASSETS=Object.freeze([
  {id:'noclip-cue',kind:'audio',url:'/audio/monochrome2/noclip-build-12s.mp3',used:'/monochrome2 introduction: the noclip build-up'},
  {id:'metal-head',kind:'procedural',used:'Monochrome\'s body (rebuilt metal head, no imported model yet)'},
  {id:'jumpscare-scene',kind:'procedural',used:'Metallic jumpscare scene and saw-maw'},
+ {id:'jumpscare-bacteria',kind:'procedural',used:'The Bacteria\'s lunge jumpscare (animation only, no sound yet)'},
  {id:'next-level-peek',kind:'procedural',used:'The room after the vent (placeholder)'},
  {id:'level-textures',kind:'procedural',used:'Wallpaper, carpet, ceiling and light textures'},
  {id:'telegraph-synth',kind:'procedural',used:'Servo whine and jaw clicks'},

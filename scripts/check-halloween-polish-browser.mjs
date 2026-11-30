@@ -13,7 +13,7 @@ async function back(){await page.getByRole('button',{name:'Back to tests',exact:
 try{
  await mkdir('work/polish-shots',{recursive:true});
  if(!mapOnly){
-  await page.goto(base);await page.locator('#lobby-singleplayer').waitFor();assert.match(await page.locator('.halloween-countdown').innerText(),/8:00 PM/);
+  await page.goto(base+'/monochrome1');await page.locator('#lobby-singleplayer').waitFor();assert.match(await page.locator('.halloween-countdown').innerText(),/8:00 PM/);
   for(const width of [1050,390,320]){await page.setViewportSize({width,height:760});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(width===390)await shot('countdown-mobile');}await page.setViewportSize({width:1050,height:760});
  }
  await page.goto(base+'/testhalloween');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Unlock tests'}).click();await page.locator('#halloween-test-hub').waitFor();

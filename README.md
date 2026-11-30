@@ -4,7 +4,7 @@ The `/backrooms` path opens a playable Level 0 escape game. Click **Enter the Ba
 
 The default escape route follows the documented Level 0 objective sequence: collect four wooden ladder sections scattered across the map, fit them one by one, and climb the ladder, retrieve the key, unlock the pitfall door, and reach the exit vent. Walk the narrow beams; falling leads to a separate lower layer with an arrow-marked alternate exit, or a teammate can lower a rescue rope. The six-area base maze spans 72 × 72 metres, with the pitfall room and lower route attached, with patterned wallpaper, carpet, acoustic ceiling panels, fluorescent lighting, and a VHS post-processing pass. The visual target is [Escape the Backrooms](https://store.steampowered.com/app/1943950/Escape_the_Backrooms/): its wallpaper, leaning hatch ladder, fluorescent strips, pillar gallery and square pitfall grid. The base floor plan remains an authored reconstruction, not a verified measured 1:1 copy of the commercial map. Textures and geometry are generated locally; no film or game assets are bundled.
 
-The original MONOCHROME experience remains at **`/`**. Its documentation follows below. Run `node --test tests/backrooms-layout.test.js` for connectivity and collision coverage; `npm test` and `npm run build` verify the repository.
+The original MONOCHROME experience lives at **`/monochrome1`**. `/` is Monochrome 1 until the Monochrome 2 release (Wednesday 2 December 2026, 9:00 AM Sydney), and Monochrome 2 from then on: see [docs/MONOCHROME2-RELEASE-FLOW.md](docs/MONOCHROME2-RELEASE-FLOW.md). Its documentation follows below. Run `node --test tests/backrooms-layout.test.js` for connectivity and collision coverage; `npm test` and `npm run build` verify the repository.
 
 ---
 
