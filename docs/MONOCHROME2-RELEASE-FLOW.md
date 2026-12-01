@@ -2,18 +2,19 @@
 
 ## Addresses
 
-| Address | Before the release | From the release (Wed 2 Dec 2026, 9:00 AM Sydney) |
-|---|---|---|
-| `/` | Monochrome 1 | Monochrome 2: the cinematic and edit once, then Level 0 |
-| `/monochrome1` | Monochrome 1 | Monochrome 1 (the "Original game" link in Level 0 goes here) |
-| `/monochrome2` | the cinematic as a preview; its Enter button counts down | same as `/` (returning players are moved to `/`) |
-| `/monochrome2/play` | the sealed screen, which waits for the release | same as `/` (kept so old invite links work) |
+| Address | Purpose |
+|---|---|
+| `/` | Monochrome 1 before release; Monochrome 2 cinematic/edit and then Level 0 from release time |
+| `/monochrome1` | Monochrome 1, always |
+| `/backrooms` | Direct Backrooms/Level 0 route |
+| `/testmonochrome2` | Password-protected Monochrome 2 test gate |
+| `/testlaunch` | Password-protected release rehearsal and launch checks |
 
-`/backrooms`, `/secretroom`, `/sunnychen` and `/testmonochrome2` are unchanged.
+The standalone `/monochrome2`, `/monochrome2/play`, `/testhalloween`, `/sunnychen` and `/secretroom` paths are retired and must return 404. The hidden Secret Room remains part of gameplay and is entered through its in-world hidden wall; only its standalone URL is removed.
 
 ## What a visitor gets after the release
 
-1. **Has not seen it yet:** the cinematic plays with no replay button, then the edit plays with no skip, then Level 0 starts in the same page and the address becomes `/`. An invite's `?join=` code survives the whole trip.
+1. **Has not seen it yet:** the cinematic plays with no replay button, then the edit plays with no skip, then Level 0 starts in the same page and the address becomes `/`. Any supported query string on the homepage is preserved when the cinematic and edit hand off to Level 0.
 2. **Has seen it:** `/` goes straight to Level 0.
 3. **Wants Monochrome 1:** `/monochrome1`, which never forces the intro.
 
@@ -41,7 +42,7 @@ The Monochrome 1 menu panel is a live `DD : HH : MM : SS` countdown to the relea
 
 Open `https://creepy-game-heh.vercel.app/testlaunch` and enter the test password (the same `MONOCHROME2_TEST_PASSWORD` and `MONOCHROME2_TEST_SESSION_SECRET` Vercel variables that protect `/testmonochrome2`). It has three parts.
 
-**1. Rehearse the launch on the real site.** Pick a scenario and it opens the real page a player would use, against a pretend clock that exists only in your browser (45 minutes, then it ends by itself). A small REHEARSAL pill bottom-left shows the pretend clock and lets you exit. Rehearsals keep their own "seen the intro" memory, so launch day is untouched for you. Scenarios: first-time player (healthy), first-time player with the release server down, returning player, old invite link, someone on `/monochrome1` when it opens, waiting on the sealed screen, and the preview before release. Each card lists what you should see.
+**1. Rehearse the launch on the real site.** Pick a scenario and it opens the real page a player would use, against a pretend clock that exists only in your browser (45 minutes, then it ends by itself). A small REHEARSAL pill bottom-left shows the pretend clock and lets you exit. Rehearsals keep their own "seen the intro" memory, so launch day is untouched for you. Scenarios: first-time player (healthy), first-time player with the release server down, returning player, someone on `/monochrome1` when it opens. Each card lists what you should see.
 
 **2. Automated checks** (also runnable from a terminal: `node scripts/check-launch-live.mjs https://creepy-game-heh.vercel.app`, exit code 1 if anything fails). They check the release server and time, the clock, every route, the password service, caching of every launch asset, the edit file (served, video/mp4, seekable, streams before it has downloaded, size, cached), the launch logic itself in the deployed code, and the browser you are on (storage, WebGL, audio, H.264, autoplay, the edit loads).
 
@@ -62,12 +63,12 @@ For quick local rehearsal without the password page, `npm run dev` and open `/?r
 
 - **Release time:** `src/monochrome2-release-time.js` (`MONOCHROME2_RELEASE_AT`). The `MONOCHROME2_RELEASE_AT` environment variable in Vercel overrides it without a deploy; the server clock decides.
 - **The edit:** put the finished video in `public/` (for example `public/video/monochrome2-edit.mp4`) and set `src` in `src/monochrome2-edit.js`. Until then the flow skips straight from the cinematic to Level 0. One file in a ZIP upload must be under 90 MB.
-- **Preview before the release:** `PREVIEW_BEFORE_RELEASE` in `src/monochrome-entry.js` (`false` shows the sealed screen at `/monochrome2` instead).
+- **Public entry routes:** only `/` and `/monochrome1` are handled by the front router. Retired standalone URLs are not supported.
 - **The decision table:** `src/monochrome-entry.js` (pure, covered by `tests/monochrome-release-flow.test.js`).
 
 ## Not covered
 
-- The server clock is only read when a Monochrome 2 address loads. A player already inside Monochrome 1 at `/` keeps playing; their menu panel flips to "Monochrome 2 is out" and links to `/`.
+- The server clock is only read when the homepage `/` loads. A player already inside Monochrome 1 at `/` keeps playing; their menu panel flips to "Monochrome 2 is out" and links to `/`.
 - Backgrounding the tab during the cinematic lets its clock keep running, so it can be skipped past that way.
 - Someone already inside a Monochrome 1 game at `/` is never pulled out; only the menu opens by itself.
 - The release gate hides the page, not the shipped code.

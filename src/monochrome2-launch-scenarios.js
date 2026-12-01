@@ -15,14 +15,8 @@ export const SCENARIOS=Object.freeze([
   expect:['The countdown still runs (counting on the release time built into the app).','It opens about 15 seconds AFTER zero, not at zero.','Everything after that is the same as the healthy first visit.']},
  {id:'returning',title:'Returning player (has seen the intro)',mode:'server',open:0,seen:'mark',path:'/',
   expect:['/ goes straight to Level 0: no home screen, no cinematic, no edit.','The address bar shows /.']},
- {id:'old-link',title:'Old Monochrome 2 invite link, never seen the intro',mode:'server',open:0,seen:'clear',path:'/monochrome2/play?join=TEST',
-  expect:['The cinematic and the edit run first, then Level 0.','The address ends up as /?join=TEST (the invite code survives the trip).','Open /monochrome2/play again afterwards: it moves you to / and goes straight to Level 0.']},
  {id:'monochrome1',title:'Someone on /monochrome1 when it opens',mode:'server',open:'input',seen:'clear',path:'/monochrome1',
   expect:['The countdown shows on the Monochrome 1 menu.','At zero the page does NOT reload: it says "Monochrome 2 is out" and shows a Play Monochrome 2 button.','The button takes you to / and into the cinematic.']},
- {id:'sealed',title:'Waiting on the sealed screen when it opens',mode:'server',open:'input',seen:'clear',path:'/monochrome2/play',
-  expect:['The sealed screen shows the release label.','When it opens you go through the cinematic and the edit, never straight into the game.']},
- {id:'preview',title:'Preview before release (/monochrome2)',mode:'server',open:600,seen:'clear',path:'/monochrome2',
-  expect:['The cinematic can be watched, and its ENTER LEVEL 0 button is disabled and shows the countdown.','If you wait for the opening and then press it, the edit plays first, then Level 0.']}
 ]);
 
 /** Arms a scenario and returns the path to open. Pure apart from storage, so it can be tested. */

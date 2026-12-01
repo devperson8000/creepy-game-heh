@@ -64,7 +64,7 @@ test('rehearsal keeps its own seen memory, so the real one is never touched',()=
 
 /* ------------------------------------------------------------------ scenarios */
 test('every scenario arms a rehearsal, sets what the browser remembers, and opens a real player path',()=>{
- assert.ok(SCENARIOS.length>=7);assert.equal(new Set(SCENARIOS.map(s=>s.id)).size,SCENARIOS.length,'unique ids');
+ assert.ok(SCENARIOS.length>=4);assert.equal(new Set(SCENARIOS.map(s=>s.id)).size,SCENARIOS.length,'unique ids');
  for(const s of SCENARIOS){
   const store=storage(),session=storage(),now=1e12,{state,path}=applyScenario(s,{seconds:45,now,storage:store,session});
   const wantMs=(s.open==='input'?45:s.open)*1000;
@@ -73,7 +73,7 @@ test('every scenario arms a rehearsal, sets what the browser remembers, and open
   const seen=createIntroSeen({storage:store,session,key:REHEARSAL_SEEN_KEY});assert.equal(seen.hasSeen(),s.seen==='mark',s.id+' seen state');
   assert.ok(s.expect.length>=2,s.id+' says what you should see');
  }
- assert.deepEqual(SCENARIOS.map(s=>s.path).filter((p,i,a)=>a.indexOf(p)===i).sort(),['/','/monochrome1','/monochrome2','/monochrome2/play','/monochrome2/play?join=TEST'].sort(),'covers every entry address, including an invite');
+ assert.deepEqual(SCENARIOS.map(s=>s.path).filter((p,i,a)=>a.indexOf(p)===i).sort(),['/','/monochrome1'].sort(),'covers the active public entry addresses');
  assert.ok(SCENARIOS.some(s=>s.mode==='outage')&&SCENARIOS.some(s=>s.seen==='mark'),'covers an outage and a returning player');
 });
 test('resetting a rehearsal disarms it and forgets only the rehearsal memory',()=>{

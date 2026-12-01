@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-test('tester routes reach the isolated password-protected deployment without adding update content to the public build',()=>{
+test('the protected Monochrome 2 test and launch rehearsal routes remain available',()=>{
  const config=JSON.parse(readFileSync('vercel.json','utf8'));
- for(const path of ['/testhalloween','/testhalloween/']){
-  const route=config.redirects.find(r=>r.source===path);
-  assert.ok(route);assert.equal(route.permanent,false);
-  assert.equal(route.destination,'https://monochrome-halloween-tests.vercel.app/testhalloween');
- }
+ const rewrites=new Set((config.rewrites||[]).map(r=>r.source));
+ for(const path of ['/testmonochrome2','/testmonochrome2/','/testlaunch','/testlaunch/'])assert.ok(rewrites.has(path),path);
+});
+test('retired public routes have no Vercel rewrites or external redirects',()=>{
+ const config=JSON.parse(readFileSync('vercel.json','utf8'));
+ const rules=[...(config.rewrites||[]),...(config.redirects||[])];
+ for(const path of ['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/','/secretroom','/secretroom/','/sunnychen','/sunnychen/','/testhalloween','/testhalloween/'])assert.equal(rules.some(r=>r.source===path),false,path);
 });

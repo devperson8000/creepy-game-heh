@@ -12,7 +12,7 @@ import {createCountdown,createAutoOpenGuard,describeClock,OPEN_JITTER_MS} from '
  * password-protected `/testlaunch` page or from the command line (`scripts/check-launch-live.mjs`).
  * Each check returns {id, group, name, status: 'pass'|'warn'|'fail', detail}. Nothing here changes any state.
  */
-export const ROUTES=Object.freeze(['/','/monochrome1','/monochrome1/','/monochrome2','/monochrome2/play','/backrooms','/secretroom','/testmonochrome2','/testlaunch']);
+export const ROUTES=Object.freeze(['/','/monochrome1','/monochrome1/','/backrooms','/testmonochrome2','/testlaunch']);
 export const EDIT_MAX_BYTES=90*1024*1024;
 export const EDIT_WARN_BYTES=60*1024*1024;
 const SYDNEY=ms=>new Date(ms).toLocaleString('en-AU',{timeZone:'Australia/Sydney',dateStyle:'full',timeStyle:'long'});
