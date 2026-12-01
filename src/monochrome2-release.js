@@ -1,4 +1,5 @@
 import {MONOCHROME2_RELEASE_VERSION,parseReleaseAt} from './monochrome2-release-time.js';
+import {readRehearsal} from './monochrome2-rehearsal.js';
 
 /**
  * Client view of the Monochrome 2 release timer. The server supplies both the release time and its
@@ -36,7 +37,28 @@ export function createMonochrome2Release({fetchStatus=async()=>{
 }
 /** Local development only: `?unlock=1` skips the timer so the build can be played. Never in production builds. */
 export const devUnlocked=()=>!!(import.meta.env?.DEV&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('unlock')==='1');
-export const monochrome2Release=createMonochrome2Release({devUnlock:devUnlocked});
+/**
+ * Development only: `?releaseIn=20` pretends Monochrome 2 opens in 20 seconds, so the countdown, the automatic open,
+ * the cinematic and the edit can be rehearsed without waiting for Wednesday. The target survives the reload
+ * that opening causes; `?releaseIn=off` clears it. Production builds never read any of this.
+ */
+const REHEARSAL_KEY='monochrome2.rehearsal-release-at';
+export function rehearsalReleaseAt({search=typeof location!=='undefined'?location.search:'',storage=(()=>{try{return globalThis.sessionStorage;}catch{return null;}})(),now=Date.now(),dev=!!import.meta.env?.DEV}={}){
+ if(!dev)return null;
+ try{
+  const param=new URLSearchParams(search).get('releaseIn');
+  if(param==='off'){storage?.removeItem(REHEARSAL_KEY);return null;}
+  if(param!==null&&param.trim()!==''&&Number.isFinite(Number(param))&&Number(param)>=0){const at=now+Number(param)*1000;storage?.setItem(REHEARSAL_KEY,String(at));return at;}
+  const saved=Number(storage?.getItem(REHEARSAL_KEY));return Number.isFinite(saved)&&saved>0?saved:null;
+ }catch{return null;}
+}
+/** The fake release server for a rehearsal: from `?releaseIn=` (development) or one armed on /testlaunch. */
+export function rehearsalFetch({armed=readRehearsal(),dev=rehearsalReleaseAt()}={}){
+ if(armed?.mode==='outage')return async()=>{throw new Error('Rehearsal: the release server is down');};
+ const at=armed?.releaseAt??dev;
+ return at===null||at===undefined?undefined:async()=>({version:MONOCHROME2_RELEASE_VERSION,releaseAt:at,serverNow:Date.now()});
+}
+export const monochrome2Release=createMonochrome2Release({devUnlock:devUnlocked,fetchStatus:rehearsalFetch()});
 export function countdownParts(remainingMs){
  const total=Math.max(0,Math.ceil((remainingMs??0)/1000));
  return {days:Math.floor(total/86400),hours:Math.floor(total/3600)%24,minutes:Math.floor(total/60)%60,seconds:total%60};

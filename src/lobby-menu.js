@@ -1,5 +1,6 @@
 import {startMenuHallway} from './menu-hallway.js';
 import {createWaitingRoom} from './waiting-room.js';
+import {createReleasePanel} from './monochrome2-release-panel.js';
 const NAME_KEY = 'monochrome.playerName';
 
 function element(tag, className, text) {
@@ -42,7 +43,7 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
  let screen = 'mode', playerName = initialPlayerName ?? storedName(), lobbyName = '', client = null, unsubscribe = null;
  let network = 'idle', lobbies = [], room = null, pendingLobby = null, actionPending = false;
  let message = '', isError = false, disposed = false, generation = 0;
- let waiting=null,waitingId=null;
+ let waiting=null,waitingId=null,releasePanel=null;
  function releaseWaiting(){waiting?.dispose();waiting=null;waitingId=null;root.classList.remove('in-waiting-room','terminal-open');}
 
  function button(label, id, run, {primary = false, disabled = false, small = false} = {}) {
@@ -106,27 +107,9 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
   options.append(solo, multiplayer);
 
   const rightPanel = element('div', 'lobby-right-stack');
-  const comingSoon = element('aside', 'lobby-coming-soon');
-  comingSoon.setAttribute('aria-label', 'Upcoming Monochrome update');
-  const signalMeta = element('div', 'lobby-coming-soon-meta');
-  signalMeta.append(
-   element('span', 'lobby-coming-soon-kicker', 'MONOCHROME 2 / RELEASE SCHEDULE')
-  );
-  const signalBars = element('span', 'lobby-coming-soon-signal');
-  signalBars.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 3; i++) signalBars.append(element('i', '', ''));
-  signalMeta.append(signalBars);
-  const signalFooter = element('div', 'lobby-coming-soon-footer');
-  signalFooter.append(
-   element('span', '', 'LEVEL 0'),
-   element('span', '', 'ARCHIVE 02')
-  );
-  comingSoon.append(
-   signalMeta,
-   element('h2', '', 'Monochrome 2 is coming.'),
-   element('p', 'lobby-coming-soon-copy', 'WEDNESDAY 02 DECEMBER 2026 · 9:00 AM SYDNEY (AEDT)'),
-   signalFooter
-  );
+  releasePanel?.dispose();
+  releasePanel = createReleasePanel({canOpen:()=>screen==='mode'&&!waiting&&!disposed});
+  const comingSoon = releasePanel.node;
   rightPanel.append(options, comingSoon);
   if(showHalloweenTest){const tests=button('Test Halloween Gameplay','halloween-test-entry',onHalloweenTest);tests.classList.add('halloween-test-entry');rightPanel.append(tests);}
   content.append(intro, rightPanel);
@@ -391,6 +374,8 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
   disposed = true;
   menuHallway?.dispose();
   releaseWaiting();
+  releasePanel?.dispose();
+  releasePanel=null;
   if (keepClient) { generation++; unsubscribe?.(); unsubscribe = null; }
   else releaseClient();
   root.remove();
