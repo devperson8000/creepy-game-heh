@@ -1,6 +1,5 @@
 import {startMenuHallway} from './menu-hallway.js';
 import {createWaitingRoom} from './waiting-room.js';
-import {createReleasePanel} from './monochrome2-release-panel.js';
 const NAME_KEY = 'monochrome.playerName';
 
 function element(tag, className, text) {
@@ -38,7 +37,6 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
  document.body.append(root);
  const hallway=element('div','lobby-hallway');atmosphere.prepend(hallway);
  let menuHallway;
- let releasePanel = null;
  try{menuHallway=startMenuHallway(hallway);}catch(error){console.warn('Menu hallway unavailable',error);}
 
  let screen = 'mode', playerName = initialPlayerName ?? storedName(), lobbyName = '', client = null, unsubscribe = null;
@@ -108,10 +106,27 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
   options.append(solo, multiplayer);
 
   const rightPanel = element('div', 'lobby-right-stack');
-  // A live countdown to Monochrome 2. Opening it by itself is held back while a co-op waiting room is open.
-  releasePanel?.dispose();
-  releasePanel = createReleasePanel({canOpen: () => screen === 'mode' && !waiting && !disposed});
-  const comingSoon = releasePanel.node;
+  const comingSoon = element('aside', 'lobby-coming-soon');
+  comingSoon.setAttribute('aria-label', 'Upcoming Monochrome update');
+  const signalMeta = element('div', 'lobby-coming-soon-meta');
+  signalMeta.append(
+   element('span', 'lobby-coming-soon-kicker', 'MONOCHROME 2 / RELEASE SCHEDULE')
+  );
+  const signalBars = element('span', 'lobby-coming-soon-signal');
+  signalBars.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 3; i++) signalBars.append(element('i', '', ''));
+  signalMeta.append(signalBars);
+  const signalFooter = element('div', 'lobby-coming-soon-footer');
+  signalFooter.append(
+   element('span', '', 'LEVEL 0'),
+   element('span', '', 'ARCHIVE 02')
+  );
+  comingSoon.append(
+   signalMeta,
+   element('h2', '', 'Monochrome 2 is coming.'),
+   element('p', 'lobby-coming-soon-copy', 'WEDNESDAY 02 DECEMBER 2026 · 9:00 AM SYDNEY (AEDT)'),
+   signalFooter
+  );
   rightPanel.append(options, comingSoon);
   if(showHalloweenTest){const tests=button('Test Halloween Gameplay','halloween-test-entry',onHalloweenTest);tests.classList.add('halloween-test-entry');rightPanel.append(tests);}
   content.append(intro, rightPanel);
@@ -374,8 +389,6 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
  function dispose({keepClient = false} = {}) {
   if (disposed) return;
   disposed = true;
-  releasePanel?.dispose();
-  releasePanel = null;
   menuHallway?.dispose();
   releaseWaiting();
   if (keepClient) { generation++; unsubscribe?.(); unsubscribe = null; }

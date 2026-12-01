@@ -10,7 +10,7 @@ await page.clock.pauseAt(new Date('2026-10-20T05:00:00Z'));
 let serverNow=Date.parse('2026-10-20T05:00:00Z');
 await page.route('**/api/halloween-release',route=>route.fulfill({json:{version:'halloween-2026-evening',releaseAt:Date.parse('2026-10-31T09:00:00Z'),serverNow}}));
 try{
- await page.goto(base+'/monochrome1');await page.locator('.halloween-countdown').waitFor();
+ await page.goto(base);await page.locator('.halloween-countdown').waitFor();
  assert.deepEqual(await page.locator('[data-countdown]').allTextContents(),['11','00','00','00']);
  await page.clock.runFor(1000);assert.equal(await page.locator('[data-countdown="seconds"]').innerText(),'59');
  await page.screenshot({path:'work/halloween-desktop.png'});

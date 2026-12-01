@@ -6,7 +6,7 @@ context.on('page',page=>page.on('pageerror',error=>errors.push(error.message)));
 await context.addInitScript(()=>{try{localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low',reducedMotion:true}));}catch{}});
 const host=await context.newPage();let guest;
 try{
- await host.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1?mode=coop-test');
+ await host.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/?mode=coop-test');
  const popup=context.waitForEvent('page');await host.locator('#test-launch').click();guest=await popup;await guest.waitForLoadState();
  await Promise.all([host,guest].map(page=>page.waitForSelector('.in-waiting-room',{timeout:45000})));
  await Promise.all([host,guest].map(page=>page.evaluate(()=>monochromeTest.waitingRoom.renderer.setAnimationLoop(null))));

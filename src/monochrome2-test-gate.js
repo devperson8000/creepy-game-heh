@@ -2,31 +2,24 @@ import './monochrome2-test-gate.css';
 
 const AUTH_ENDPOINT='/api/monochrome2-test-auth';
 
-const COPY={
- game:{title:'MONOCHROME 2 — TEST ACCESS',kicker:'MONOCHROME 2 / PRIVATE TEST BUILD',heading:'TEST ACCESS',button:'UNLOCK TEST BUILD',foot:'AUTHORISED TESTERS ONLY · LEVEL 0'},
- launch:{title:'MONOCHROME 2 — LAUNCH TEST',kicker:'MONOCHROME 2 / LAUNCH CONTROL',heading:'LAUNCH TEST',button:'UNLOCK LAUNCH TEST',foot:'AUTHORISED TESTERS ONLY · RELEASE REHEARSAL'}
-};
-
-/** `target` is 'game' (the rig-test build) or 'launch' (the launch rehearsal control). Both use the same password. */
-export function startMonochrome2TestGate({target='game'}={}){
- const copy=COPY[target]??COPY.game;
+export function startMonochrome2TestGate(){
  const body=document.body;
  body.classList.add('m2-test-gate-open');
- document.title=copy.title;
+ document.title='MONOCHROME 2 — TEST ACCESS';
  const root=document.createElement('main');
  root.className='m2-test-gate';
  root.innerHTML=`
   <section class="m2-test-gate-panel" aria-labelledby="m2-test-title">
-   <p class="m2-test-kicker">${copy.kicker}</p>
-   <h1 id="m2-test-title">${copy.heading}</h1>
+   <p class="m2-test-kicker">MONOCHROME 2 / PRIVATE TEST BUILD</p>
+   <h1 id="m2-test-title">TEST ACCESS</h1>
    <p class="m2-test-description">This build is restricted. Enter the test password to continue.</p>
    <form class="m2-test-form">
     <label for="m2-test-password">ACCESS PASSWORD</label>
     <input id="m2-test-password" name="password" type="password" autocomplete="current-password" required maxlength="128" autofocus>
-    <button type="submit">${copy.button} <span aria-hidden="true">↗</span></button>
+    <button type="submit">UNLOCK TEST BUILD <span aria-hidden="true">↗</span></button>
    </form>
    <p class="m2-test-status" role="status" aria-live="polite">Checking test access…</p>
-   <p class="m2-test-foot">${copy.foot}</p>
+   <p class="m2-test-foot">AUTHORISED TESTERS ONLY · LEVEL 0</p>
   </section>`;
  body.append(root);
  const form=root.querySelector('form');
@@ -44,10 +37,6 @@ export function startMonochrome2TestGate({target='game'}={}){
   launched=true;
   root.remove();
   body.classList.remove('m2-test-gate-open');
-  if(target==='launch'){
-   const {startLaunchControl}=await import('./monochrome2-launch-control.js');
-   window.launchControl=startLaunchControl();return;
-  }
   const {startMonochrome2Play}=await import('./monochrome2-play.js');
   window.monochrome2=await startMonochrome2Play({alreadyReleased:true,rigTest:true});
  }

@@ -1,10 +1,10 @@
 # Backrooms Level 0 escape game
 
-The former standalone `/backrooms` page has been removed. Its Level 0 gameplay files remain because Monochrome 2 uses them internally. The controls and level mechanics are documented below.
+The `/backrooms` path opens a playable Level 0 escape game. Click **Enter the Backrooms**; WASD/arrows move, mouse or drag looks, Shift runs, hold F interacts, Q/E counterbalance on the pitfall beams, Ctrl crouches, left click uses the flashlight, Escape pauses, and M toggles the fluorescent ambience. Phone controls include movement and hold-to-run. The upper camera controls toggle VHS, sound and pause. Reduced-motion preferences freeze tape motion and suppress camera bob and light flicker.
 
 The default escape route follows the documented Level 0 objective sequence: collect four wooden ladder sections scattered across the map, fit them one by one, and climb the ladder, retrieve the key, unlock the pitfall door, and reach the exit vent. Walk the narrow beams; falling leads to a separate lower layer with an arrow-marked alternate exit, or a teammate can lower a rescue rope. The six-area base maze spans 72 × 72 metres, with the pitfall room and lower route attached, with patterned wallpaper, carpet, acoustic ceiling panels, fluorescent lighting, and a VHS post-processing pass. The visual target is [Escape the Backrooms](https://store.steampowered.com/app/1943950/Escape_the_Backrooms/): its wallpaper, leaning hatch ladder, fluorescent strips, pillar gallery and square pitfall grid. The base floor plan remains an authored reconstruction, not a verified measured 1:1 copy of the commercial map. Textures and geometry are generated locally; no film or game assets are bundled.
 
-The original MONOCHROME experience lives at **`/monochrome1`**. `/` is Monochrome 1 until the Monochrome 2 release (Wednesday 2 December 2026, 9:00 AM Sydney), and Monochrome 2 from then on: see [docs/MONOCHROME2-RELEASE-FLOW.md](docs/MONOCHROME2-RELEASE-FLOW.md). Its documentation follows below. Run `node --test tests/backrooms-layout.test.js` for connectivity and collision coverage; `npm test` and `npm run build` verify the repository.
+The original MONOCHROME experience remains at **`/`**. Its documentation follows below. Run `node --test tests/backrooms-layout.test.js` for connectivity and collision coverage; `npm test` and `npm run build` verify the repository.
 
 ---
 
@@ -161,7 +161,7 @@ Drawer holds now complete in 0.3 seconds, with stable selection across cabinet t
 
 The plain-map release is already live and its separate announcement has been removed. Current runs use the balanced narrower maze, deep clear stairs, three-drawer cabinets, recessed grille closets and sprint stamina. Monochrome matches sprint speed and closes on walking players; four keys and the code still unlock the normal elevator ending. Existing rounds retain their host-selected edition.
 
-The Halloween update unlocks automatically at **9:00 PM on 31 October 2026, Sydney/AEDT (10:00 UTC)** using the trusted server clock. Until then the plain game remains active. After release, the house introduction, decorated map, optional Halloween Key scavenger hunt/B2 archive, improved ambience/proximity voice and house escape become available. Needlelimbs and the repaired mechanical head remain confined to the Monochrome II teaser. The former public `/testhalloween` redirect has been removed; no separate Halloween test route is exposed from this site's configuration. No test controls or password API for that deployment ship in the public bundle. Original recordings and uploaded models remain intact.
+The Halloween update unlocks automatically at **9:00 PM on 31 October 2026, Sydney/AEDT (10:00 UTC)** using the trusted server clock. Until then the plain game remains active. After release, the house introduction, decorated map, optional Halloween Key scavenger hunt/B2 archive, improved ambience/proximity voice and house escape become available. Needlelimbs and the repaired mechanical head remain confined to the Monochrome II teaser. The public `/testhalloween` path redirects to the separate password-protected test deployment; no test controls or password API ship in the public bundle. Original recordings and uploaded models remain intact.
 
 ## Current Level 0 polish and empty entity slot
 

@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 try{
- const page=await browser.newPage();await page.route('**/src/main.js*',route=>route.fulfill({contentType:'text/javascript',body:''}));await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1');
+ const page=await browser.newPage();await page.route('**/src/main.js*',route=>route.fulfill({contentType:'text/javascript',body:''}));await page.goto(process.env.GAME_TEST_URL||'http://localhost:5173');
  const result=await page.evaluate(async()=>{
   const {playInteractionSound}=await import('/src/interaction-sounds.js'),result=[];
   for(const type of ['walk','sprint','drawer','key','locks','clue','torch','keypad']){

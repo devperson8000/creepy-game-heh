@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']}),page=await browser.newPage({viewport:{width:900,height:650}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>localStorage.setItem('monochrome.settings',JSON.stringify({quality:'low',reducedMotion:true})));
 try{
- await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1?halloween=preview');await page.click('#lobby-singleplayer');await page.waitForFunction(()=>!!window.monochrome);
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/?halloween=preview');await page.click('#lobby-singleplayer');await page.waitForFunction(()=>!!window.monochrome);
  await page.evaluate(()=>{const g=monochrome;g.renderer.render=()=>{};document.querySelector('.arrival-skip')?.click();});await page.waitForFunction(()=>!monochrome.arrival.active);
  await page.evaluate(()=>{const g=monochrome,update=g.world.update;g.world.update=(...args)=>{update(...args);g.world.scene.updateMatrixWorld(true);};g.run.boardsOpen=true;g.ui.hideScreen();});
  for(const [stage,id] of ['invitation','seal-0','seal-1','seal-2','chest','b2-panel'].entries()){

@@ -8,7 +8,7 @@ await page.addInitScript(()=>{Date.now=()=>Date.parse('2035-01-01');localStorage
 try{
  for(const released of [false,true]){
   now=released?HALLOWEEN_DEADLINE:HALLOWEEN_DEADLINE-60000;
-  await page.goto((process.env.GAME_TEST_URL||'http://localhost:4173')+'/monochrome1?halloween=preview');
+  await page.goto((process.env.GAME_TEST_URL||'http://localhost:4173')+'/?halloween=preview');
   await page.waitForSelector('#lobby-singleplayer');
   assert.equal(await page.getByRole('button',{name:/test animation|test finale|creature study/i}).count(),0);
   await page.click('#lobby-singleplayer');await page.waitForFunction(()=>!!window.monochrome);

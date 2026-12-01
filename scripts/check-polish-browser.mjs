@@ -4,7 +4,7 @@ const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTAB
 const page=await browser.newPage({viewport:{width:1200,height:800}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173')+'/monochrome1');
+ await page.goto((process.env.GAME_TEST_URL||'http://localhost:5173'));
  await page.locator('#lobby-singleplayer').click();
  await page.waitForFunction(()=>!!window.monochrome);
  await page.evaluate(()=>{monochrome.renderer.setPixelRatio(.5);monochrome.renderer.setSize(innerWidth,innerHeight);});

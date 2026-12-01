@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';
 const base=process.env.GAME_TEST_URL||'http://localhost:5175',browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']}),page=await browser.newPage({viewport:{width:960,height:540}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto(base+'/monochrome1');await page.locator('#lobby-singleplayer').waitFor();await page.evaluate(async()=>{
+ await page.goto(base);await page.locator('#lobby-singleplayer').waitFor();await page.evaluate(async()=>{
   const T=await import('/node_modules/.vite/deps/three.js'),{createTeaserPlayback}=await import('/src/teaser-playback.js');
   document.body.replaceChildren();document.body.style.margin=0;const renderer=new T.WebGLRenderer();renderer.setSize(960,540);renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
   const p=createTeaserPlayback({preview:true});await p.scene.ready;window.recap=p;window.recapRenderer=renderer;

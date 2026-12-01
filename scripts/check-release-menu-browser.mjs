@@ -14,7 +14,7 @@ async function cleanMenu(){
  assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('study-mode')||el.classList.contains('two-tab-mode')),false);
 }
 try{
- for(const query of ['', '?mode=study','?mode=coop-test','?mode=coop-test&role=guest&session=test-1234','?mode=finale']){await page.goto(base+'/monochrome1'+query);await cleanMenu();console.log('Clean menu:',query||'/');}
+ for(const query of ['', '?mode=study','?mode=coop-test','?mode=coop-test&role=guest&session=test-1234','?mode=finale']){await page.goto(base+'/'+query);await cleanMenu();console.log('Clean menu:',query||'/');}
  await page.goto(base+'/testhalloween/');await page.getByRole('dialog',{name:'Halloween test access'}).waitFor();await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.waitForURL(base+'/');await cleanMenu();
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.locator('#lobby-multiplayer').click();await page.locator('#lobby-back').waitFor();await page.locator('#lobby-back').click();await cleanMenu();

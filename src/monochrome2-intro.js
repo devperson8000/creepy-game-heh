@@ -7,7 +7,7 @@ import {MONOCHROME2_SHELVES} from './monochrome2-collision.js';
 import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2DialogueDuration,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING} from './monochrome2-intro-timeline.js';
 import './monochrome2-intro.css';
 
-function createMonochrome2Runtime({embedded=false,renderer:providedRenderer=null,mandatory=false}={}){
+function createMonochrome2Runtime({embedded=false,renderer:providedRenderer=null}={}){
 const root=document.querySelector('#scene');
 if(!root)throw new Error('MONOCHROME 2 intro requires #scene');
 if(!embedded){document.title='MONOCHROME 2 — In the Backrooms';document.body.classList.add('monochrome2-intro');root.setAttribute('aria-label','MONOCHROME 2: Into the Backrooms cinematic');}
@@ -24,9 +24,6 @@ ui.innerHTML=
 if(!embedded)document.body.append(ui);else ui.style.display='none';
 const startButton=ui.querySelector('.m2-play');
 const replayButton=ui.querySelector('.m2-replay');
-// Required viewing (after the release): no replay button, the flow carries on by itself when the cinematic ends.
-if(mandatory&&!embedded){replayButton.hidden=true;replayButton.style.display='none';}
-const finishListeners=new Set();let finishFired=false;
 const soundButton=ui.querySelector('.m2-sound');
 const startPanel=ui.querySelector('.m2-start');
 const titlePanel=ui.querySelector('.m2-title');
@@ -580,7 +577,7 @@ function updateNarration(time){
 }
 function showTitle(){titlePanel.classList.remove('hidden');titlePanel.classList.add('visible');}
 function reset(){
- finishFired=false;narrationEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();
+ narrationEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();
  dialogueSchedule.clear();dialogueScheduleCursor=0;activeSpeechCue=null;
  shotSounds.clear();lastCaption='';subtitle.classList.remove('visible');if(embedded&&subtitlePlane)subtitlePlane.visible=false;
  titlePanel.classList.remove('visible');titlePanel.classList.add('hidden');startPanel.classList.add('hidden');
@@ -676,7 +673,6 @@ function update(t){
   }else titlePlane.visible=false;
  }
  if(t>=68.5)showTitle();
- if(!embedded&&t>=MONOCHROME2_DURATION&&!finishFired){finishFired=true;for(const listener of [...finishListeners]){try{listener();}catch(error){console.error(error);}}}
  renderer.render(scene,camera);
 }
 function animate(now){
@@ -754,10 +750,8 @@ function setFilmMuted(value){
  muted=!!value;audio?.setMuted(muted);
  if(muted&&window.speechSynthesis){narrationEpoch++;window.speechSynthesis.cancel();activeSpeechCue=null;subtitle.classList.remove('visible');if(subtitlePlane)subtitlePlane.visible=false;}
 }
-/** Calls `listener` once each time the cinematic plays through to its end. Returns an unsubscribe function. */
-function onFinish(listener){finishListeners.add(listener);return()=>finishListeners.delete(listener);}
-return {ready,dispose:cleanup,onFinish,render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:MONOCHROME2_DURATION};
+return {ready,dispose:cleanup,render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:MONOCHROME2_DURATION};
 }
 
-export function startMonochrome2Intro({mandatory=false}={}){return createMonochrome2Runtime({mandatory});}
+export function startMonochrome2Intro(){return createMonochrome2Runtime();}
 export function createMonochrome2TvFilm(renderer){return createMonochrome2Runtime({embedded:true,renderer});}
