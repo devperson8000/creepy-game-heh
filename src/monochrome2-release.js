@@ -1,4 +1,5 @@
 import {MONOCHROME2_RELEASE_VERSION,parseReleaseAt} from './monochrome2-release-time.js';
+import {readRehearsal} from './monochrome2-rehearsal.js';
 
 /**
  * Client view of the Monochrome 2 release timer. The server supplies both the release time and its
@@ -51,7 +52,12 @@ export function rehearsalReleaseAt({search=typeof location!=='undefined'?locatio
   const saved=Number(storage?.getItem(REHEARSAL_KEY));return Number.isFinite(saved)&&saved>0?saved:null;
  }catch{return null;}
 }
-const rehearsalFetch=()=>{const at=rehearsalReleaseAt();return at===null?undefined:async()=>({version:MONOCHROME2_RELEASE_VERSION,releaseAt:at,serverNow:Date.now()});};
+/** The fake release server for a rehearsal: from `?releaseIn=` (development) or one armed on /testlaunch. */
+export function rehearsalFetch({armed=readRehearsal(),dev=rehearsalReleaseAt()}={}){
+ if(armed?.mode==='outage')return async()=>{throw new Error('Rehearsal: the release server is down');};
+ const at=armed?.releaseAt??dev;
+ return at===null||at===undefined?undefined:async()=>({version:MONOCHROME2_RELEASE_VERSION,releaseAt:at,serverNow:Date.now()});
+}
 export const monochrome2Release=createMonochrome2Release({devUnlock:devUnlocked,fetchStatus:rehearsalFetch()});
 export function countdownParts(remainingMs){
  const total=Math.max(0,Math.ceil((remainingMs??0)/1000));

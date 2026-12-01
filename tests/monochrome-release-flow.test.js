@@ -13,32 +13,25 @@ import {MONOCHROME2_RELEASE_AT,monochrome2ReleaseStatus} from '../src/monochrome
 const storage=()=>{const map=new Map();return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>void map.set(k,String(v)),removeItem:k=>void map.delete(k),map};};
 const view=(path,released,seen,extra={})=>decideEntry({pathname:path,released,seen,...extra});
 
-test('before release, / is Monochrome 1; the retired direct Monochrome 2 paths are not front routes',()=>{
- assert.deepEqual(view('/',false,false),{view:'monochrome1'});
- assert.deepEqual(view('/',false,true),{view:'monochrome1'});
- assert.deepEqual(view('/monochrome1',false,false),{view:'monochrome1'});
- for(const path of ['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/']){
-  assert.deepEqual(view(path,false,false),{view:'monochrome1'},path);
-  assert.equal(isFrontRouterPath(path),false,path);
-  assert.equal(needsReleaseClock(path),false,path);
- }
+test('before the release, / is still Monochrome 1 and the sealed/preview views follow the old behaviour',()=>{
+ assert.deepEqual(view('/',false,false),{view:'monochrome1'});assert.deepEqual(view('/',false,true),{view:'monochrome1'});
+ assert.deepEqual(view('/monochrome2',false,false),{view:'intro-preview'});
+ assert.deepEqual(view('/monochrome2',false,false,{previewBeforeRelease:false}),{view:'sealed'});
+ assert.deepEqual(view('/monochrome2/play',false,true),{view:'sealed'});
 });
-test('after release, a visitor who has not seen the intro gets the cinematic and edit at /',()=>{
- assert.deepEqual(view('/',true,false),{view:'intro-required'});
+test('after the release, an unseen player must watch the cinematic and the edit, whichever Monochrome 2 address they use',()=>{
+ for(const path of ['/','/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/'])assert.deepEqual(view(path,true,false),{view:'intro-required'},path);
 });
-test('after release, a visitor who has seen the intro gets Level 0 at /',()=>{
+test('after the release, a player who has seen it lands on Level 0 at /',()=>{
  assert.deepEqual(view('/',true,true),{view:'play'});
+ assert.deepEqual(view('/monochrome2',true,true),{view:'play',address:'/'});
+ assert.deepEqual(view('/monochrome2/play',true,true),{view:'play',address:'/'});
 });
 test('/monochrome1 is Monochrome 1 for everyone, always, and never needs the release clock',()=>{
  for(const released of [false,true])for(const seen of [false,true])assert.deepEqual(view('/monochrome1',released,seen),{view:'monochrome1'});
- assert.equal(MONOCHROME1_PATH,'/monochrome1');
- assert.equal(needsReleaseClock('/monochrome1'),false);
- assert.equal(needsReleaseClock('/monochrome1/'),false);
- assert.equal(needsReleaseClock('/'),true);
- assert.ok(['/','/monochrome1'].every(isFrontRouterPath));
- assert.ok(!isFrontRouterPath('/backrooms'));
- assert.ok(!isFrontRouterPath('/monochrome2'));
- assert.ok(!isFrontRouterPath('/monochrome2/play'));
+ assert.equal(MONOCHROME1_PATH,'/monochrome1');assert.equal(needsReleaseClock('/monochrome1'),false);assert.equal(needsReleaseClock('/monochrome1/'),false);
+ for(const p of ['/','/monochrome2','/monochrome2/play'])assert.equal(needsReleaseClock(p),true);
+ assert.ok(['/','/monochrome1','/monochrome2','/monochrome2/play'].every(isFrontRouterPath));assert.ok(!isFrontRouterPath('/backrooms'));
 });
 test('only a real "released" counts: truthy look-alikes and missing state fail closed to Monochrome 1',()=>{
  for(const released of ['yes',1,{},undefined,null])assert.deepEqual(view('/',released,true),{view:'monochrome1'});
@@ -81,14 +74,15 @@ test('if the release server is down on launch day, the release time in the build
  assert.equal(await readReleased(down(),{now:at-1,releaseAt}),false);
  assert.equal(await readReleased(down(),{now:at+DEVICE_GRACE_MS-1,releaseAt}),false);
  assert.equal(await readReleased(down(),{now:at+DEVICE_GRACE_MS,releaseAt}),true);
- assert.equal(await readReleased(down(),{now:at+9e9,releaseAt:null}),false,'with no release time at all it remains unreleased');
+ assert.equal(await readReleased(down(),{now:at+9e9,releaseAt:null}),false,'with no release time at all it stays sealed');
 });
 
 function harness({released,seen=false,path='/',hang=false}){
  const store=createIntroSeen({storage:storage(),session:storage()});if(seen)store.mark();
  const log=[],state={confirmed:true,scheduled:true,released,remainingMs:released?0:9e6};
  const release=releaseOf(state,{hang}),views={
-  monochrome1:()=>log.push('monochrome1'),introRequired:()=>log.push('intro-required'),play:()=>log.push('play')
+  monochrome1:()=>log.push('monochrome1'),introRequired:()=>log.push('intro-required'),introPreview:()=>log.push('intro-preview'),play:()=>log.push('play'),
+  sealed:async()=>{log.push('sealed');state.released=true;}
  };
  return {store,log,release,state,views,run:(more={})=>runEntry({pathname:path,release,seen:store,views,setAddress:a=>log.push('address '+a),timeoutMs:30,clock:FAR,...more})};
 }
@@ -103,11 +97,12 @@ test('runEntry: if the release cannot be confirmed, / stays Monochrome 1 (fails 
 test('runEntry: /monochrome1 never touches the release clock',async()=>{
  const h=harness({released:true,seen:true,path:'/monochrome1'});await h.run();assert.deepEqual(h.log,['monochrome1']);assert.equal(h.release.calls,0);
 });
-test('runEntry: retired direct Monochrome 2 paths do not open the cinematic or Level 0',async()=>{
- for(const path of ['/monochrome2','/monochrome2/play']){
-  const h=harness({released:true,seen:true,path});await h.run();
-  assert.deepEqual(h.log,['monochrome1'],path);
- }
+test('runEntry: waiting on the sealed screen, then the release opens: an unseen player is sent through the cinematic, not into the game',async()=>{
+ let h=harness({released:false,path:'/monochrome2/play'});await h.run();assert.deepEqual(h.log,['sealed','intro-required']);
+ h=harness({released:false,path:'/monochrome2/play',seen:true});await h.run();assert.deepEqual(h.log,['sealed','address /','play']);
+});
+test('runEntry: an old Monochrome 2 link moves a returning player to / without reloading',async()=>{
+ const h=harness({released:true,seen:true,path:'/monochrome2'});await h.run();assert.deepEqual(h.log,['address /','play']);
 });
 
 test('completeIntro: the edit plays, the player is marked as seen, the address becomes /, then Level 0 starts',async()=>{
@@ -135,7 +130,7 @@ function fakeDoc({playImpl}={}){
  const doc={createElement:tag=>{const n=make(tag);if(tag==='video'&&playImpl)n.playImpl=playImpl;doc.made.push(n);return n;},made:[],body:make('body')};return doc;
 }
 test('the edit: absent config plays nothing; a real one plays full-screen and cannot be skipped',async()=>{
- assert.equal(MONOCHROME2_EDIT.src,null,'ships empty until the finished file is added');
+ assert.equal(MONOCHROME2_EDIT.src,'/video/monochrome2-edit.mp4','the edit is wired in');
  assert.equal(prepareMonochrome2Edit({config:{src:null}}).configured,false);
  const doc=fakeDoc(),edit=prepareMonochrome2Edit({config:{src:'/video/edit.mp4',startTimeoutMs:5000},doc});
  const [overlay,video]=doc.made;assert.equal(edit.configured,true);assert.equal(video.controls,false);assert.equal(video.preload,'auto');
@@ -313,18 +308,18 @@ test('launch day, end to end: countdown -> opens at zero -> cinematic and edit -
  createCountdown({read:clockNow,setTimer:timers.setTimer,clearTimer:timers.clearTimer,random:()=>0,onOpen:()=>log.push('home screen reloads /')}).start();
  remaining=0;timers.runNext();timers.runNext();assert.deepEqual(log,['home screen reloads /']);
  // 2. The reload lands on /, the server says released, and this browser has not seen the intro: the gate runs.
- const views=name=>({monochrome1:()=>log.push(name+':m1'),introRequired:()=>log.push(name+':intro'),play:()=>log.push(name+':play')});
+ const views=name=>({monochrome1:()=>log.push(name+':m1'),introRequired:()=>log.push(name+':intro'),introPreview:()=>log.push(name+':preview'),play:()=>log.push(name+':play'),sealed:async()=>{}});
  const released={start:async()=>{},sample:()=>({confirmed:true,scheduled:true,released:true,remainingMs:0})};
  await runEntry({pathname:'/',release:released,seen:newVisit(),views:views('visit1'),clock:FAR});
  // 3. The cinematic ends, the edit plays, they are marked as seen and Level 0 starts at /.
  const seen=newVisit();
  await completeIntro({runtime:{dispose(){}},edit:{play:async()=>'played'},seen,startPlay:async()=>log.push('level 0'),setAddress:a=>log.push('address '+a)});
  // 4. Every later visit: / is Level 0, the old Monochrome 2 addresses move to /, and /monochrome1 is Monochrome 1.
- for(const [path,name] of [['/','visit2'],['/monochrome1','visit3']])await runEntry({pathname:path,release:released,seen:newVisit(),views:views(name),setAddress:a=>log.push('address '+a),clock:FAR});
- assert.deepEqual(log,['home screen reloads /','visit1:intro','address /','level 0','visit2:play','visit3:m1']);
+ for(const [path,name] of [['/','visit2'],['/monochrome2','visit3'],['/monochrome2/play','visit4'],['/monochrome1','visit5']])await runEntry({pathname:path,release:released,seen:newVisit(),views:views(name),setAddress:a=>log.push('address '+a),clock:FAR});
+ assert.deepEqual(log,['home screen reloads /','visit1:intro','address /','level 0','visit2:play','address /','visit3:play','address /','visit4:play','visit5:m1']);
  // 5. A different browser has not seen it: they get the gate too, but /monochrome1 never does.
  const other=createIntroSeen({storage:storage(),session:storage()});log.length=0;
  await runEntry({pathname:'/monochrome2/play',release:released,seen:other,views:views('friend'),clock:FAR});
  await runEntry({pathname:'/monochrome1',release:released,seen:other,views:views('friend'),clock:FAR});
- assert.deepEqual(log,['friend:m1','friend:m1']);
+ assert.deepEqual(log,['friend:intro','friend:m1']);
 });

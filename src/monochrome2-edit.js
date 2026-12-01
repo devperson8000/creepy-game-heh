@@ -2,12 +2,14 @@
  * The edit that follows the Monochrome 2 cinematic: the original hazmat survivor goes through the
  * no-clip wall into the Backrooms and becomes the new Monochrome 2 character.
  *
- * Drop the finished file in `public/` (for example `public/video/monochrome2-edit.mp4`) and set `src` to its
- * URL (`/video/monochrome2-edit.mp4`). While `src` is null nothing plays and the flow carries straight on.
+ * The file is `public/video/monochrome2-edit.mp4` (H.264 + AAC, remuxed so it streams: metadata at the front).
+ * To replace it, overwrite that file (or add a new one and change `src`); `tests/monochrome2-launch-test.test.js`
+ * checks that the file exists, is an MP4, streams, and is under the 90 MB uploader limit. While `src` is null
+ * nothing plays and the flow carries straight on.
  * The player cannot skip it: no controls, no seeking, no click-through. If it fails to load or start within
  * `startTimeoutMs` the player is let in for this visit and sees it again next time.
  */
-export const MONOCHROME2_EDIT=Object.freeze({src:null,poster:null,startTimeoutMs:15000});
+export const MONOCHROME2_EDIT=Object.freeze({src:'/video/monochrome2-edit.mp4',poster:null,startTimeoutMs:15000});
 
 const OVERLAY='position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center;';
 const VIDEO='width:100%;height:100%;object-fit:contain;background:#000;';
