@@ -6,11 +6,10 @@
 |---|---|
 | `/` | Monochrome 1 before release; Monochrome 2 cinematic/edit and then Level 0 from release time |
 | `/monochrome1` | Monochrome 1, always |
-| `/backrooms` | Direct Backrooms/Level 0 route |
 | `/testmonochrome2` | Password-protected Monochrome 2 test gate |
 | `/testlaunch` | Password-protected release rehearsal and launch checks |
 
-The standalone `/monochrome2`, `/monochrome2/play`, `/testhalloween`, `/sunnychen` and `/secretroom` paths are retired and must return 404. The hidden Secret Room remains part of gameplay and is entered through its in-world hidden wall; only its standalone URL is removed.
+The standalone `/monochrome2`, `/monochrome2/play`, `/testhalloween`, `/sunnychen`, `/secretroom` and `/backrooms` paths are retired and must return 404. The hidden Secret Room remains part of gameplay and is entered through its in-world hidden wall; only its standalone URL is removed.
 
 ## What a visitor gets after the release
 

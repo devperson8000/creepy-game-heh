@@ -12,14 +12,6 @@
       "destination": "/index.html"
     },
     {
-      "source": "/backrooms",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/backrooms/",
-      "destination": "/index.html"
-    },
-    {
       "source": "/monochrome1",
       "destination": "/index.html"
     },

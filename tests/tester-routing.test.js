@@ -9,5 +9,5 @@ test('the protected Monochrome 2 test and launch rehearsal routes remain availab
 test('retired public routes have no Vercel rewrites or external redirects',()=>{
  const config=JSON.parse(readFileSync('vercel.json','utf8'));
  const rules=[...(config.rewrites||[]),...(config.redirects||[])];
- for(const path of ['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/','/secretroom','/secretroom/','/sunnychen','/sunnychen/','/testhalloween','/testhalloween/'])assert.equal(rules.some(r=>r.source===path),false,path);
+ for(const path of ['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/','/secretroom','/secretroom/','/sunnychen','/sunnychen/','/testhalloween','/testhalloween/','/backrooms','/backrooms/'])assert.equal(rules.some(r=>r.source===path),false,path);
 });

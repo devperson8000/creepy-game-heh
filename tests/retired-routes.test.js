@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-const retired=['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/','/testhalloween','/testhalloween/','/sunnychen','/sunnychen/','/secretroom','/secretroom/'];
+const retired=['/monochrome2','/monochrome2/','/monochrome2/play','/monochrome2/play/','/testhalloween','/testhalloween/','/sunnychen','/sunnychen/','/secretroom','/secretroom/','/backrooms','/backrooms/'];
 test('the app entry explicitly blocks retired public URLs',()=>{
  const entry=readFileSync('src/entry.js','utf8');
- for(const path of ['/monochrome2','/monochrome2/play','/secretroom','/sunnychen','/testhalloween'])assert.ok(entry.includes(path),path);
+ for(const path of ['/monochrome2','/monochrome2/play','/secretroom','/sunnychen','/testhalloween','/backrooms'])assert.ok(entry.includes(path),path);
  assert.match(entry,/retiredPaths\.has\(pathname\)/);
 });
 test('Vercel has no rewrite or redirect for retired public paths',()=>{
