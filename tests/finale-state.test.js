@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCoopState,serializeCoopState,applyCoopSnapshot} from '../src/coop-state.js';
 import {createCoopSimulation} from '../src/coop-simulation.js';
-import {beginFinale,advanceFinale,finaleShot,createFinaleClock,FINALE_DURATION} from '../src/finale-state.js';
+import {beginFinale,advanceFinale,finaleShot,finaleChoreographyTime,finalePlaybackTime,FINALE_SURFACE_EXIT_PLAYBACK_TIME,createFinaleClock,FINALE_DURATION} from '../src/finale-state.js';
 const team=[{id:'a',name:'Ada',slot:0},{id:'b',name:'Ben',slot:1},{id:'c',name:'Cam',slot:2}];
 function ready(members=team){const state=createCoopState(42,members);state.run.banked=new Set([1,2,3,4]);state.run.codeAccepted=true;return state;}
 test('both objective orders trigger exactly one multiplayer finale',()=>{
@@ -65,4 +65,9 @@ test('shared retiming keeps choreography and sound cues on the same playback clo
   assert.ok(Math.abs((timeline.finaleChoreographyTime?.(playback*30/27)??Infinity)-authored)<1e-8);
   assert.ok(Math.abs((timeline.finalePlaybackTime?.(authored)??Infinity)-playback*30/27)<1e-8);
  }
+});
+
+test('Monochrome 1 release prologue cuts as the survivor steps out, before the original win title',()=>{
+ assert.ok(Math.abs(finaleChoreographyTime(FINALE_SURFACE_EXIT_PLAYBACK_TIME)-46)<1e-9);
+ assert.ok(FINALE_SURFACE_EXIT_PLAYBACK_TIME<finalePlaybackTime(49));
 });
