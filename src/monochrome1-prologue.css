@@ -10,7 +10,7 @@
 .m1-prologue-loading small{display:block;margin-top:13px;color:#879286;font:9px/1.5 ui-monospace,monospace;letter-spacing:.24em}
 .m1-prologue-message{
  color:#ecefe3;font-size:clamp(25px,4.2vw,58px);font-weight:650;
- line-height:1.16;letter-spacing:.025em;text-transform:uppercase;
+ line-height:1.16;letter-spacing:.025em;
  opacity:0;transform:translateY(9px);
  transition:opacity .65s ease,transform .65s ease;
  text-wrap:balance;text-shadow:0 3px 24px #000
