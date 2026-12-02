@@ -20,3 +20,14 @@
  .m1-prologue-curtain,.m1-prologue-message{transition:none}
  .m1-prologue-message{transform:none}
 }
+
+/* The automatic prologue runs before the normal Monochrome 2 body class is set. */
+body.monochrome1-prologue-active{
+ margin:0;width:100%;height:100%;overflow:hidden;background:#080b0b
+}
+body.monochrome1-prologue-active #scene{
+ position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:#080b0b
+}
+body.monochrome1-prologue-active #scene canvas{
+ display:block;width:100%;height:100%;touch-action:none
+}
