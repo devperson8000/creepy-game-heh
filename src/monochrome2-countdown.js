@@ -1,6 +1,6 @@
 import {countdownParts} from './monochrome2-release.js';
 
-export const RELEASE_DATE_COPY='WEDNESDAY 02 DECEMBER 2026 · 5:00 PM SYDNEY (AEDT)';
+export const RELEASE_DATE_COPY='WEDNESDAY 02 DECEMBER 2026 · 6:00 PM SYDNEY (AEDT)';
 export const NEAR_MS=60000;
 /** At the moment of release every open home screen would reload at once; this spreads them over a couple of seconds. */
 export const OPEN_JITTER_MS=2000;
