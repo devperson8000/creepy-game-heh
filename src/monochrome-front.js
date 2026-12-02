@@ -61,12 +61,20 @@ export async function openMonochrome2InPlace({closeHome}={}){
 }
 /** A fresh visitor after release gets the supply run automatically. */
 async function introRequired(){
- document.title=TITLE;
- const {startMonochrome2Intro}=await import('./monochrome2-intro.js');
- const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
- window.monochrome2Intro=runtime;
- void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
- await wireFinish(runtime,{auto:true});
+ const [{playMonochrome1Prologue},{startMonochrome2Intro}]=await Promise.all([
+  import('./monochrome1-prologue.js'),
+  import('./monochrome2-intro.js')
+ ]);
+ await playMonochrome1Prologue({
+  container:document.querySelector('#scene'),
+  onContinue:()=>{
+   document.title=TITLE;
+   const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
+   window.monochrome2Intro=runtime;
+   void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
+   void wireFinish(runtime,{auto:true}).catch(fatal);
+  }
+ });
 }
 /** Before release, /monochrome2 remains a cinematic preview; entering after release uses the edit handoff. */
 async function introPreview(){
