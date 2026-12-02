@@ -1,10 +1,10 @@
 /**
- * Monochrome 2 opens on a timer: Thursday 3 December 2026, 4:30 PM Sydney (AEDT).
- * The MONOCHROME2_RELEASE_AT environment variable (Vercel project settings, or the shell for
+ * Monochrome 2 opens on a timer: Wednesday 2 December 2026, 7:00 PM Sydney (AEDT), the time the Monochrome 1 menu
+ * advertises. The MONOCHROME2_RELEASE_AT environment variable (Vercel project settings, or the shell for
  * `npm run dev`) overrides the constant below without a code change, e.g. `2026-12-05T20:00:00+11:00`; set the
  * constant to null to keep the gate sealed. The server clock is authoritative.
  */
-export const MONOCHROME2_RELEASE_AT='2026-12-03T16:30:00+11:00';
+export const MONOCHROME2_RELEASE_AT='2026-12-02T19:00:00+11:00';
 export const MONOCHROME2_RELEASE_VERSION='monochrome2-level0-1';
 /** Parse a configured release time; anything that is not a real date means "not scheduled". */
 export function parseReleaseAt(value){

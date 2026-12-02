@@ -224,3 +224,12 @@ test('Supply Run uses the previously working queued TTS path and unlocks speech 
  assert.ok(intro.includes("window.addEventListener('keydown',unlockOnGesture,true)"));
  assert.equal(intro.includes('createSpeechDirector'),false,'the failed speech director is no longer driving the Supply Run');
 });
+
+test('Supply Run speech keeps utterances referenced, prefers local voices, and recovers dropped or blocked lines',()=>{
+ const intro=readFileSync(new URL('../src/monochrome2-intro.js',import.meta.url),'utf8');
+ assert.ok(intro.includes('liveUtterances.add(utterance)')&&intro.includes('liveUtterances.delete(utterance)'),'utterances are held until they finish');
+ assert.ok(intro.includes('if(voice.localService)value+=5'),'local voices are preferred');
+ assert.ok(intro.includes("event?.error==='not-allowed'")&&intro.includes('retryBlockedSpeech()'),'a line blocked before the first click is spoken once the page is unlocked');
+ assert.ok(intro.includes('windowState.retried'),'a silently dropped line is retried once, never twice');
+ assert.equal(intro.includes('createSpeechDirector'),false,'the rejected speech director stays out of the Supply Run');
+});

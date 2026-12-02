@@ -483,7 +483,7 @@ function refreshVoices(){
   const name=voice.name.toLowerCase(),lang=voice.lang.toLowerCase();
   let value=/en[-_]au/.test(lang)?34:/en[-_]gb/.test(lang)?27:/en[-_]us/.test(lang)?22:10;
   if(/natural|neural|premium|enhanced|studio|online/i.test(name))value+=42;
-  if(!voice.localService)value+=5;
+  if(voice.localService)value+=5; // local voices start at once and report their events; network voices start late or silently fail
   if(/compact|robot|novelty|whisper/i.test(name))value-=24;
   if(patterns.some(pattern=>pattern.test(name)))value+=31;
   if(used.has(voice.name))value-=50;
@@ -497,7 +497,16 @@ function refreshVoices(){
 }
 window.speechSynthesis?.getVoices?.();
 if('speechSynthesis'in window){window.speechSynthesis.addEventListener?.('voiceschanged',refreshVoices);refreshVoices();}
+const liveUtterances=new Set(),blockedLines=[]; // Chrome drops the events (and sometimes the speech) of an utterance nothing references
 let speechPrimed=false;
+function retryBlockedSpeech(){
+ // A line the browser refused before the first click is spoken, late but whole, if its moment has not passed.
+ const last=blockedLines.pop();blockedLines.length=0;
+ if(!last||muted)return;
+ const {cue,windowState}=last,filmTime=(performance.now()-startAt)/1000;
+ if(windowState.ended||windowState.started||filmTime>windowState.end+1.5)return;
+ windowState.failed=false;windowState.retried=true;say(cue,windowState);
+}
 function unlockSpeech(){
  const synth=window.speechSynthesis;
  if(!synth||!('SpeechSynthesisUtterance'in window))return false;
@@ -511,6 +520,7 @@ function unlockSpeech(){
    synth.speak(primer);
    speechPrimed=true;
   }
+  retryBlockedSpeech();
   return true;
  }catch(error){
   console.warn('MONOCHROME 2 voice playback could not be unlocked:',error);
@@ -532,6 +542,7 @@ function say(cue,windowState){
  utterance.rate=THREE.MathUtils.clamp(cue.rate??.97,.92,1.06);
  utterance.pitch=THREE.MathUtils.clamp(cue.pitch??1,.96,1.04);
  utterance.volume=1;
+ liveUtterances.add(utterance);
  utterance.onstart=()=>{
   if(epoch!==narrationEpoch)return;
   windowState.started=true;
@@ -540,12 +551,15 @@ function say(cue,windowState){
   showSubtitle(cue);
  };
  utterance.onend=()=>{
+  liveUtterances.delete(utterance);
   if(epoch!==narrationEpoch)return;
   windowState.ended=true;
   clearSubtitle(cue);
  };
  utterance.onerror=event=>{
+  liveUtterances.delete(utterance);
   if(epoch!==narrationEpoch)return;
+  if(event?.error==='not-allowed')blockedLines.push({cue,windowState});
   windowState.failed=true;
   windowState.started=false;
   console.warn('MONOCHROME 2 dialogue speech failed; retaining its full caption:',event?.error??'speech error');
@@ -554,6 +568,12 @@ function say(cue,windowState){
   // Queue the next sentence; do not cancel the sentence already being spoken.
   synth.resume?.();
   synth.speak(utterance);
+  // If the browser silently dropped the line (nothing queued, nothing speaking, never started), say it once more.
+  setTimeout(()=>{
+   if(epoch!==narrationEpoch||muted||windowState.started||windowState.ended||windowState.retried)return;
+   if(synth.speaking||synth.pending)return;
+   windowState.retried=true;liveUtterances.delete(utterance);windowState.failed=false;say(cue,windowState);
+  },2500);
  }catch(error){
   windowState.failed=true;
   console.warn('MONOCHROME 2 dialogue could not be queued:',error);
@@ -587,7 +607,7 @@ function updateNarration(time){
 }
 function showTitle(){titlePanel.classList.remove('hidden');titlePanel.classList.add('visible');}
 function reset(){
- finishFired=false;narrationEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();
+ finishFired=false;narrationEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();liveUtterances.clear();blockedLines.length=0;
  dialogueSchedule.clear();dialogueScheduleCursor=0;activeSpeechCue=null;
  shotSounds.clear();lastCaption='';subtitle.classList.remove('visible');if(embedded&&subtitlePlane)subtitlePlane.visible=false;
  titlePanel.classList.remove('visible');titlePanel.classList.add('hidden');startPanel.classList.add('hidden');
