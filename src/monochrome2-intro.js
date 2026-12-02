@@ -703,7 +703,6 @@ function cleanup(){
  window.removeEventListener('pagehide',cleanup);
  removeSoundWatch?.();removeSupplyRunSpeechUnlock?.();
  document.removeEventListener('visibilitychange',onVisibility);
- removeSupplyRunSpeechUnlock?.();
  window.speechSynthesis?.removeEventListener?.('voiceschanged',refreshVoices);window.speechSynthesis?.cancel?.();
  audio?.dispose();actors.forEach(actor=>actor.dispose());backroomsBackgroundTarget.dispose();backroomsBackgroundScene.clear();levelZero.dispose();
  geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose());
