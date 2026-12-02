@@ -14,6 +14,9 @@ export function finalePlaybackTime(seconds){
  const t=Math.max(0,Math.min(52,Number.isFinite(seconds)?seconds:0)),[,start,end,from,to]=SHOTS.find(([, , ,a,b])=>t>=a&&t<b)??SHOTS.at(-1);
  return start+(end-start)*(t-from)/(to-from);
 }
+/** Playback timestamp when the survivor reaches the surface and starts stepping out of the elevator. */
+export const FINALE_SURFACE_EXIT_CHOREOGRAPHY_TIME=46;
+export const FINALE_SURFACE_EXIT_PLAYBACK_TIME=finalePlaybackTime(FINALE_SURFACE_EXIT_CHOREOGRAPHY_TIME);
 export function beginFinale(state,nowSeconds,{requested=false}={}){
  const run=state.run;
  if(run.phase!=='playing'||run.finale||(run.halloween?!requested:(run.initialPlayerCount??state.players.size)<2)||run.banked.size!==4||!run.codeAccepted||!Number.isFinite(nowSeconds))return false;
