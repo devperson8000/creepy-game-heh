@@ -68,11 +68,13 @@ async function introRequired(){
  await playMonochrome1Prologue({
   container:document.querySelector('#scene'),
   onContinue:()=>{
-   document.title=TITLE;
-   const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
-   window.monochrome2Intro=runtime;
-   void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
-   void wireFinish(runtime,{auto:true}).catch(fatal);
+   try{
+    document.title=TITLE;
+    const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
+    window.monochrome2Intro=runtime;
+    void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
+    void wireFinish(runtime,{auto:true}).catch(fatal);
+   }catch(error){fatal(error);}
   }
  });
 }
