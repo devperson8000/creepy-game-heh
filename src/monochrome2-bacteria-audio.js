@@ -20,6 +20,7 @@ export const proximityGain=(distance,range)=>!Number.isFinite(distance)||distanc
 export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
  let context=null,master=null,limiter=null,listener=null,disposed=false,loop=null,loopGain=null,loopPan=null,loopFilter=null,scare=null;
  const buffers={},loading=new Map(),last={knocks:0,notices:0},abort=new AbortController(),playing=new Set();
+ let pendingKnocks=0,nextKnockAt=0;
  function output(){return limiter??master;}
  function load(name){
   if(buffers[name])return Promise.resolve(buffers[name]);
@@ -35,7 +36,7 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   const level=(source?proximityGain(Math.hypot(source.x-listener.x,source.z-listener.z),range):1)*gain;if(!Number.isFinite(level)||level<=.003)return;
   const src=context.createBufferSource();src.buffer=buffer;const g=context.createGain();g.gain.value=level;src.connect(g);
   if(source){const p=panner(source);g.connect(p);p.connect(output());src.onended=()=>{p.disconnect();g.disconnect();playing.delete(src);};}else{g.connect(output());src.onended=()=>{g.disconnect();playing.delete(src);};}
-  playing.add(src);src.start();return src;
+  playing.add(src);src.start();return true;
  }
  function ensureLoop(){
   if(loop||!buffers.chase||!context)return;
@@ -57,11 +58,20 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   /** Call every frame with the Bacteria's state and the listener. */
   update({listener:l,source,mode,knocks=0,notices=0,paused=false,occluded=false,delta=1/60}){
    if(disposed||!context||!l)return;listener=l;
-   if(paused){if(loopGain)loopGain.gain.setTargetAtTime(0,context.currentTime,.05);last.knocks=knocks;last.notices=notices;return;}
+   if(paused){if(loopGain)loopGain.gain.setTargetAtTime(0,context.currentTime,.05);pendingKnocks=0;last.knocks=knocks;last.notices=notices;return;}
    const at={x:source.x,y:1.2,z:source.z};
-   if(knocks>last.knocks){shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange);}
+   // The knock animation and counter run before the sound file is guaranteed to finish loading.
+   // Hold knock events briefly and play them only while the matching knock animation is active.
+   const newKnocks=Math.max(0,Math.floor(knocks-last.knocks));
+   if(newKnocks)pendingKnocks=Math.min(8,pendingKnocks+newKnocks);
+   last.knocks=knocks;
+   if(mode==='knock'&&pendingKnocks>0&&buffers.knock&&context.state==='running'&&context.currentTime>=nextKnockAt){
+    if(shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange)){
+     pendingKnocks--;nextKnockAt=context.currentTime+1.0;
+    }
+   }else if(mode!=='knock')pendingKnocks=0;
    if(notices>last.notices){shot('notice',at,BACTERIA_AUDIO.noticeGain*(occluded?.6:1),BACTERIA_AUDIO.noticeRange);}
-   last.knocks=knocks;last.notices=notices;
+   last.notices=notices;
    const hunting=mode==='chase'||mode==='notice';ensureLoop();
    if(loopGain){
     const distance=Math.hypot(source.x-l.x,source.z-l.z),target=hunting?proximityGain(distance,BACTERIA_AUDIO.range)*BACTERIA_AUDIO.chaseGain*(occluded?.5:1):0;
