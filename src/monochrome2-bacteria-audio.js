@@ -32,8 +32,8 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   p.positionX.value=source.x;p.positionY.value=source.y??1.2;p.positionZ.value=source.z;return p;
  }
  function shot(name,source,gain,range){
-  const buffer=buffers[name];if(!buffer||!context||context.state!=='running')return;
-  const level=(source?proximityGain(Math.hypot(source.x-listener.x,source.z-listener.z),range):1)*gain;if(!Number.isFinite(level)||level<=.003)return;
+  const buffer=buffers[name];if(!buffer||!context||context.state!=='running')return false;
+  const level=(source?proximityGain(Math.hypot(source.x-listener.x,source.z-listener.z),range):1)*gain;if(!Number.isFinite(level)||level<=.003)return false;
   const src=context.createBufferSource();src.buffer=buffer;const g=context.createGain();g.gain.value=level;src.connect(g);
   if(source){const p=panner(source);g.connect(p);p.connect(output());src.onended=()=>{p.disconnect();g.disconnect();playing.delete(src);};}else{g.connect(output());src.onended=()=>{g.disconnect();playing.delete(src);};}
   playing.add(src);src.start();return true;
