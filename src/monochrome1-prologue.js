@@ -57,11 +57,11 @@ export async function playMonochrome1Prologue({container=document.querySelector(
   curtain.classList.remove('is-transparent');
   await wait(1100);
   if(settled)return;
-  const message=document.createElement('div');
+  const message=document.createElement('section');
   message.className='m1-prologue-message';
   message.setAttribute('role','status');
   message.setAttribute('aria-live','polite');
-  message.textContent='you escaped monochrome 1, but there is more';
+  message.innerHTML='<div class="m1-prologue-message__inner"><span class="m1-prologue-eyebrow">MONOCHROME 1</span><h1>YOU ESCAPED.</h1><span class="m1-prologue-rule" aria-hidden="true"></span><p>but there is more.</p></div>';
   curtain.replaceChildren(message);
   requestAnimationFrame(()=>message.classList.add('is-visible'));
   await wait(2350);
