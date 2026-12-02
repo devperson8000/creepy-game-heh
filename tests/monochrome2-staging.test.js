@@ -28,3 +28,19 @@ test('props block movement in the room',()=>{
  const m=createStageMotion({colliders:[{x:0,z:0,halfX:.5,halfZ:.5}]});
  assert.equal(m.canMove(0,0),false);assert.equal(m.canMove(2,0),true);
 });
+
+import {hasCrossed,broadcastZ,everyoneCrossed} from '../src/monochrome2-staging-logic.js';
+test('a crossing is visible in the broadcast z, and only crossers report the far side',()=>{
+ assert.equal(hasCrossed(broadcastZ(-9,true)),true);
+ assert.equal(hasCrossed(broadcastZ(-6.7,false)),false,'a player still in the wall does not count');
+ assert.equal(hasCrossed(broadcastZ(2,false)),false);
+ assert.ok(Math.abs(broadcastZ(-9,true))<=6.75,'inside the lobby relay bounds');
+});
+test('the game starts only when everyone present is ready and has crossed',()=>{
+ const r=room([true,true,true]);
+ assert.equal(everyoneCrossed(r,new Set(['p0'])),false);
+ assert.equal(everyoneCrossed(r,new Set(['p0','p1'])),false);
+ assert.equal(everyoneCrossed(r,new Set(['p0','p1','p2'])),true);
+ assert.equal(everyoneCrossed(room([true,true,false]),new Set(['p0','p1','p2'])),false,'still needs all ready');
+ assert.equal(everyoneCrossed(room([true,true]),new Set(['p0','p1','gone'])),true,'a player who left no longer counts');
+});

@@ -16,13 +16,15 @@ export const BACTERIA_SOUNDS=Object.freeze({
 // catches peaks so the louder one-shots do not produce harsh digital clipping.
 /** The knock clip raises the arm by ~0.3 s and raps from ~0.6 s; the 7-knock sound starts there on every loop. */
 export const KNOCK_CLIP_CUE=.6;
+/** If audio is not ready at the cue it is retried until this point in the loop (the burst is ~1.3 s), then skipped to stay in sync. */
+export const KNOCK_CLIP_RETRY_END=1.2;
 export const BACTERIA_AUDIO=Object.freeze({range:34,knockRange:30,noticeRange:38,chaseGain:3.4,knockGain:4,noticeGain:1,scareGain:4});
 /** Distance -> 0..1 gain: full inside 2 m, silent at `range`, a steady curve in between. */
 export const proximityGain=(distance,range)=>!Number.isFinite(distance)||distance>=range?0:Math.pow(Math.max(0,Math.min(1,(range-Math.max(2,distance))/(range-2))),1.6);
 export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
  let context=null,master=null,limiter=null,listener=null,disposed=false,loop=null,loopGain=null,loopPan=null,loopFilter=null,scare=null;
  const buffers={},loading=new Map(),last={knocks:0,notices:0},abort=new AbortController(),playing=new Set();
- let pendingKnocks=0,nextKnockAt=0,lastClip=-1;
+ let pendingKnocks=0,nextKnockAt=0,lastClip=-1,knockPlayed=false;
  function output(){return limiter??master;}
  function load(name){
   if(buffers[name])return Promise.resolve(buffers[name]);
@@ -68,10 +70,15 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
    if(newKnocks)pendingKnocks=Math.min(8,pendingKnocks+newKnocks);
    last.knocks=knocks;
    if(Number.isFinite(knockClip)&&mode==='knock'){
-    // Locked to the actor's knock animation: one burst each time the clip's arm reaches the wall.
-    if(lastClip<KNOCK_CLIP_CUE&&knockClip>=KNOCK_CLIP_CUE)shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange);
+    // Locked to the actor's knock animation: one burst per loop once the arm reaches the wall. If the sound or the
+    // audio context is not ready yet, try again each frame until the retry window ends; `knockPlayed` stops doubles.
+    if(lastClip>=0&&knockClip<lastClip-.5)knockPlayed=false; // the clip looped
+    if(!knockPlayed&&knockClip>=KNOCK_CLIP_CUE&&knockClip<=KNOCK_CLIP_RETRY_END){
+     if(!buffers.knock)void load('knock').catch(()=>{});
+     else if(shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange))knockPlayed=true;
+    }
     lastClip=knockClip;pendingKnocks=0;
-   }else if(mode!=='knock'){lastClip=-1;pendingKnocks=0;}
+   }else if(mode!=='knock'){lastClip=-1;knockPlayed=false;pendingKnocks=0;}
    else if(pendingKnocks>0&&buffers.knock&&context.state==='running'&&context.currentTime>=nextKnockAt){
     if(shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange)){
      pendingKnocks--;nextKnockAt=context.currentTime+1.0;

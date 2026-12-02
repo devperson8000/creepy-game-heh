@@ -6,6 +6,7 @@ import {monochrome2Release} from './monochrome2-release.js';
 import {createWarmer,LEVEL0_ASSETS} from './monochrome2-warm.js';
 import {readRehearsal} from './monochrome2-rehearsal.js';
 import {CLEAN_LAUNCH} from './launch-mode.js';
+import {wireFinish as wireIntroFinish} from './monochrome2-finish.js';
 import {getSupplyRun} from './monochrome2-supply-run.js';
 import {getCountdownStage} from './monochrome2-countdown-stage.js';
 
@@ -40,6 +41,12 @@ async function startPlay(){
    }
   });
  });
+}
+/** Supply Run: its finish event (stair bottom, 44.2 s) plays the edit automatically, then the home screen. Preview keeps the title-card button. */
+async function wireFinish(runtime,{auto=false}={}){
+ const edit=prepareMonochrome2Edit(); // preloads while the cinematic plays
+ const run=async()=>{const {game}=await completeIntro({runtime,edit,seen:introSeen,startPlay,setAddress});return game;};
+ return wireIntroFinish(runtime,{auto,run,onGame:game=>{window.monochrome2=game;},onError:fatal});
 }
 /** At zero, open the supply run in this same page without a Play button or a full page reload. */
 export async function openMonochrome2InPlace({closeHome}={}){

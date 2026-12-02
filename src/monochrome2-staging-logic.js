@@ -19,3 +19,13 @@ export function createStageMotion({open=()=>false,colliders=[]}={}){
   /** Call with the position after each move; returns true on the frame the wall is crossed. */
   update(x,z){lastZ=z;if(!crossed&&z<=STAGE.crossZ&&Math.abs(x)<STAGE.doorHalf){crossed=true;return true;}return false;}};
 }
+
+/** A pose broadcast at or past the wall's far face means that player has crossed (the pose carries only x/z/yaw). */
+export const hasCrossed=z=>Number.isFinite(z)&&z<=STAGE.crossZ;
+/** The z to broadcast: a crosser always reports the far side, everyone else stays clear of it. */
+export const broadcastZ=(z,crossed)=>crossed?STAGE.crossZ-.05:Math.max(z,STAGE.crossZ+.05);
+/**
+ * The host starts the game only when the team is still all ready and every active member (everyone currently in
+ * the room) has crossed. `crossed` is a Set of member ids.
+ */
+export const everyoneCrossed=(room,crossed)=>allReady(room)&&room.members.every(m=>crossed.has(m.id));

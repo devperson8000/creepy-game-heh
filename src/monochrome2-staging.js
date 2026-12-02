@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {createPoseBuffer} from './coop-motion.js';
 import {moveInWorld} from './level.js';
 import {gamePreferences} from './preferences.js';
-import {STAGE,createStageMotion,wallOpen} from './monochrome2-staging-logic.js';
+import {STAGE,createStageMotion,wallOpen,hasCrossed,broadcastZ,everyoneCrossed} from './monochrome2-staging-logic.js';
 import './monochrome2-staging.css';
 
 const tex=(w,h,draw,repeat)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;if(repeat)t.repeat.set(...repeat);return t;};
@@ -63,7 +63,7 @@ function buildStage(){
  * Mounts the staging room. `client`/`room` are given for multiplayer (members, ready flags, poses over the
  * existing waiting-room channel) and left out for Single Player. Crossing the open wall calls onCross once.
  */
-export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=()=>{},onReady=null,onLeave=null,onInvite=null,onBack=null,voicePanel=null}={}){
+export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=()=>{},onAllCrossed=()=>{},onReady=null,onLeave=null,onInvite=null,onBack=null,voicePanel=null}={}){
  const single=!client,world=buildStage();
  const root=document.createElement('div');root.className='m2-stage';document.body.append(root);
  const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;root.append(renderer.domElement);
@@ -82,9 +82,9 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
  else{readyBtn=btn('Ready',()=>{const m=me();onReady?.(!m?.ready);},'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());if(voicePanel)hud.append(voicePanel);}
  const keys=new Set(),abort=new AbortController(),opt={signal:abort.signal};
  let msg='',msgUntil=0,drag=null,disposed=false,last=performance.now(),clock=0,sendClock=0,crossedAt=null,fired=false,audio=null,wasOpen=false;
- const avatars=new Map(),poses=new Map();let assetPromise=null,asset=null,avatarLib=null;
+ const avatars=new Map(),poses=new Map(),remoteZ=new Map();let startSentAt=-Infinity;let assetPromise=null,asset=null,avatarLib=null;
  if(!single){assetPromise=import('./player-avatar.js').then(async lib=>{avatarLib=lib;asset=await lib.loadPlayerAvatarAsset();}).catch(()=>{});}
- const unsub=client?.subscribe?.(e=>{if(e.type==='waitingPose'&&room()?.members.some(m=>m.id===e.playerId)){if(!poses.has(e.playerId))poses.set(e.playerId,createPoseBuffer({delay:.13,adaptive:true}));poses.get(e.playerId).push(performance.now()/1000,{...e.pose,height:0,status:'alive'});}});
+ const unsub=client?.subscribe?.(e=>{if(e.type==='waitingPose'&&room()?.members.some(m=>m.id===e.playerId)){remoteZ.set(e.playerId,e.pose.z);if(!poses.has(e.playerId))poses.set(e.playerId,createPoseBuffer({delay:.13,adaptive:true}));poses.get(e.playerId).push(performance.now()/1000,{...e.pose,height:0,status:'alive'});}});
  function hum(){if(audio||!window.AudioContext)return;try{const c=new AudioContext(),g=c.createGain();g.gain.value=.05*(gamePreferences().volume??1);g.connect(c.destination);for(const f of [60,120.5,181]){const o=c.createOscillator();o.frequency.value=f;const v=c.createGain();v.gain.value=f===60?.6:.2;o.connect(v);v.connect(g);o.start();}audio={c,g};}catch{}}
  const look=(x,y)=>{const s=.0021*(gamePreferences().sensitivity??1);own.yaw-=x*s;own.pitch=Math.max(-1.3,Math.min(1.3,own.pitch-y*s));};
  renderer.domElement.addEventListener('click',()=>{hum();renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});},opt);
@@ -111,7 +111,7 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   if(crossedAt===null||!single)for(let left=dt;left>0;left-=.025)Object.assign(own,moveInWorld(own,input,own.yaw,Math.min(.025,left),motion.canMove,2.5));
   own.moving=Math.hypot(own.x-before.x,own.z-before.z)>.001;
   if(motion.update(own.x,own.z)){crossedAt=clock;}
-  if(crossedAt!==null){const p=Math.min(1,(clock-crossedAt)/1.1);white.style.opacity=String(p*p);if(p>=1&&!fired){fired=true;try{onCross();}catch(e){console.error(e);}}}
+  if(crossedAt!==null){const p=Math.min(1,(clock-crossedAt)/1.1);white.style.opacity=String(p*p);if(p>=1&&!fired&&single){fired=true;try{onCross();}catch(e){console.error(e);}}}
   camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');
   // The wall: the hairline glows brighter once it is open and the panel thins out as you near it.
   const near=Math.max(0,1-Math.abs(own.z-STAGE.wallZ)/3);
@@ -123,11 +123,15 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   world.lights[0].intensity=13+(Math.sin(clock*37)>.93?-9:0)+Math.sin(clock*3)*.6;
   if(!single&&r){
    const key=JSON.stringify([r.members.map(m=>[m.id,m.name,m.ready]),r.ownerId,r.code]);if(key!==rosterKey){rosterKey=key;drawRoster();}
-   if(sendClock>.12){sendClock=0;client.send('waitingPose',{pose:{...own,z:Math.max(own.z,-6.7),torch:false}});}
+   if(sendClock>.12){sendClock=0;client.send('waitingPose',{pose:{...own,z:broadcastZ(own.z,motion.crossed),torch:false}});}
+   if(motion.crossed&&r.ownerId===client.id&&clock-startSentAt>3){
+    const done=new Set(r.members.filter(m=>m.id===client.id||hasCrossed(remoteZ.get(m.id))).map(m=>m.id));
+    if(everyoneCrossed(r,done)){startSentAt=clock;onAllCrossed();}
+   }
    if(asset&&avatarLib){for(const m of r.members){if(m.id===client.id)continue;if(!avatars.has(m.id)){const a=avatarLib.createPlayerAvatar(asset,m);avatars.set(m.id,a);world.scene.add(a.root);}avatars.get(m.id).update({...(poses.get(m.id)?.sample(now/1000)??{...world.spawn(m.slot),torch:false,status:'alive'}),interpolated:true},dt);}
     for(const [id,a] of avatars)if(!r.members.some(m=>m.id===id)){a.dispose();avatars.delete(id);poses.delete(id);}}
   }
-  hint.textContent=clock<msgUntil?msg:motion.crossed?(single||!r||r.ownerId===client?.id?'':'Waiting for the others…'):open?'The wall is open. Walk through it together.':single?'':'The wall stays sealed until everyone is ready.';
+  hint.textContent=clock<msgUntil?msg:motion.crossed?(single?'':'Waiting for everyone to cross…'):open?'The wall is open. Walk through it together.':single?'':'The wall stays sealed until everyone is ready.';
   renderer.render(world.scene,camera);requestAnimationFrame(frame);
  };
  requestAnimationFrame(frame);
