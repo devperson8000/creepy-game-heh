@@ -18,9 +18,9 @@ const fatal=error=>{
 };
 /** Same page, new address: `/` plus whatever the visit carried (an invite's ?join=, for one). */
 const setAddress=path=>{try{history.replaceState(history.state,'',path+location.search+location.hash);}catch{}};
-async function startLevel(){
+async function startLevel(options={}){
  const {startMonochrome2Play}=await import('./monochrome2-play.js');
- return startMonochrome2Play({alreadyReleased:true});
+ return startMonochrome2Play({alreadyReleased:true,...options});
 }
 /** After the edit (and for returning players): the Monochrome 2 home screen, then Level 0 or the existing lobby. */
 async function startPlay(){
@@ -32,7 +32,8 @@ async function startPlay(){
    onSingle:async({back,close})=>{
     try{
      const create=await stageFor();let stage=null;
-     stage=create({onBack:()=>{stage.dispose();back();},onCross:()=>{stage.dispose();close();startLevel().then(done).catch(fatal);}});
+     void import('./monochrome2-play.js');void import('./backrooms.js'); // warm the game so the hand-over has no load gap
+     stage=create({onBack:()=>{stage.dispose();back();},onCross:pose=>{stage.dispose({freeze:true});close();startLevel({spawn:pose,autostart:true}).then(done).catch(fatal);}});
     }catch(error){fatal(error);}
    },
    onMulti:async({back,close})=>{

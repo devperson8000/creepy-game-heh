@@ -1,3 +1,4 @@
+import {m2StartForSlot} from './monochrome2-start.js';
 import {stepPitBalance,resetPitBalance} from './backrooms-balance.js';
 import {planRope,ropeClimbPose,ropeGrabOk,ROPE_CLIMB_SECONDS} from './monochrome2-rope.js';
 import {drainBattery} from './backrooms-battery.js';
@@ -12,7 +13,7 @@ const localKeys=['climbing','ladderHeight','velocity','fell'];
 export function createBackroomsCoopState(members,{classic=true,variant=null}={}){
  if(!Array.isArray(members)||members.length<1||members.length>4)throw new RangeError('A team needs 1–4 players.');
  const players={};
- for(const [i,m]of members.entries()){if(!m.id||Object.hasOwn(players,m.id))throw new Error('Invalid player identity');const slot=m.slot??i;players[m.id]={id:m.id,name:m.name??'Wanderer',slot,x:-7+(slot%2)*.9,z:13+Math.floor(slot/2)*.9,y:0,yaw:-.45,pitch:0,climbing:false,ladderHeight:0,velocity:0,battery:1,fell:false,exitReady:false,inputSequence:0,torch:!classic,crouch:false,speed:0,sprint:false};if(variant===MONOCHROME2_VARIANT)initTeamPlayer(players[m.id]);}
+ for(const [i,m]of members.entries()){if(!m.id||Object.hasOwn(players,m.id))throw new Error('Invalid player identity');const slot=m.slot??i;players[m.id]={id:m.id,name:m.name??'Wanderer',slot,...(variant===MONOCHROME2_VARIANT?{...m2StartForSlot(slot)}:{x:-7+(slot%2)*.9,z:13+Math.floor(slot/2)*.9,yaw:-.45}),y:0,pitch:0,climbing:false,ladderHeight:0,velocity:0,battery:1,fell:false,exitReady:false,inputSequence:0,torch:!classic,crouch:false,speed:0,sprint:false};if(variant===MONOCHROME2_VARIANT)initTeamPlayer(players[m.id]);}
  const round=createBackroomsRound();round.hasTorch=!classic;return {version:1,game:'backrooms',epoch:0,elapsed:0,classic,round,players,...(variant?{variant}:{})};
 }
 export function backroomsCoopView(s,id){const p=s.players[id];return {...s.round,...Object.fromEntries(localKeys.map(k=>[k,p[k]]))};}

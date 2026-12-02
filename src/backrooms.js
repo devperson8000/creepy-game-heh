@@ -24,16 +24,19 @@ import {createMonochrome2Audio} from './monochrome2-audio.js';
 import {createBacteriaAudio} from './monochrome2-bacteria-audio.js';
 import {createMonochrome2Layer,MONOCHROME2_COPY} from './monochrome2-layer.js';
 import {MONOCHROME2_VARIANT} from './monochrome2-team.js';
+import {M2_START} from './monochrome2-start.js';
 import {CLEAN_LAUNCH} from './launch-mode.js';
 import './backrooms.css';
 
-export function startBackrooms(container,{client=null,session=null,variant=null,rigTest=false}={}){
+export function startBackrooms(container,{client=null,session=null,variant=null,rigTest=false,spawn=null,autostart=false}={}){
  const m2=variant===MONOCHROME2_VARIANT,rigTestEnabled=!CLEAN_LAUNCH&&m2&&rigTest&&!client&&!session;let voiceSeq=0;
  document.title=m2?'MONOCHROME 2 — Level 0':'The Backrooms — Level 0';container.setAttribute('aria-label',m2?'Monochrome 2: hunted in Level 0':'Explore Backrooms Level 0');
  const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.domElement.tabIndex=0;container.append(renderer.domElement);
  const classic=true;
- const world=createBackroomsWorld(),round=createBackroomsRound(),objectives=createBackroomsObjectives(world,round),camera=new T.PerspectiveCamera(68,1,.06,120),post=createBackroomsPost(renderer),primaryPlayer={...world.map.spawn,y:0};
+ const startPose=spawn??((m2&&(client||session))?M2_START:{});
+ const world=createBackroomsWorld(),round=createBackroomsRound(),objectives=createBackroomsObjectives(world,round),camera=new T.PerspectiveCamera(68,1,.06,120),post=createBackroomsPost(renderer),primaryPlayer={...world.map.spawn,...startPose,y:0};
+ const home={...world.map.spawn,...startPose};
  let player=primaryPlayer;
  round.hasTorch=!classic;
  let yaw=player.yaw,pitch=0,paused=true,started=false,vhs=true,muted=false,disposed=false,drag=null,time=0,distance=0,context=null,master=null,captured=false,captureElapsed=0,thirdPerson=false,torchOn=!classic,hold=0,holdId=null,latched=false,caughtBy=m2?'Monochrome':'Bacteria',scareLeft=0,lobby=null,wonShown=false,interactionAudio=null,lastInstalled=0;const heardPickups=new Set();
@@ -103,7 +106,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
    halt(){setPause(true);},
    recover(){captured=false;captureElapsed=0;scareLeft=0;wonShown=false;if(round.phase!=='playing')round.phase='playing';root.classList.remove('br-captured','br-ambush');root.style.setProperty('--capture','0');cine.reset();player.downed=false;player.downedBy=null;keys.clear();el('[data-action="start"]').disabled=false;},
    /** Back to a fresh Level 0 round at the spawn: round, entities, cutscenes, battery, noise, camera. */
-   resetWorld(){host.recover();cine.reset();encounter.reset();lastInstalled=0;heardPickups.clear();Object.assign(round,createBackroomsRound());round.hasTorch=false;time=0;torchOn=false;el('[data-action="torch"]').setAttribute('aria-pressed','false');for(const p of [primaryPlayer,testPlayer])if(p){Object.assign(p,{...world.map.spawn,y:0,speed:0,sprint:false,crouch:false,battery:1,downed:false,downedBy:null,lost:false,reviveGraceUntil:0});resetPitBalance(p);}player.x=world.map.spawn.x;player.z=world.map.spawn.z;player.y=0;host.look(world.map.spawn.yaw,0);},
+   resetWorld(){host.recover();cine.reset();encounter.reset();lastInstalled=0;heardPickups.clear();Object.assign(round,createBackroomsRound());round.hasTorch=false;time=0;torchOn=false;el('[data-action="torch"]').setAttribute('aria-pressed','false');for(const p of [primaryPlayer,testPlayer])if(p){Object.assign(p,{...home,y:0,speed:0,sprint:false,crouch:false,battery:1,downed:false,downedBy:null,lost:false,reviveGraceUntil:0});resetPitBalance(p);}player.x=home.x;player.z=home.z;player.y=0;host.look(home.yaw,0);},
    teleport({x,z,y=0,yaw:turn=yaw,pitch:tilt=0}){player.x=x;player.z=z;player.y=y;player.speed=0;player.sprint=false;player.crouch=false;round.climbing=false;round.ladderHeight=0;round.velocity=0;resetPitBalance(player);host.look(turn,tilt);},
    /** Press F, as a player would, for the real hold-to-interact path. */
    press(code){keys.add(code);},release(code){keys.delete(code);},
@@ -235,6 +238,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
  });
  function dispose(){if(disposed)return;disposed=true;lab?.dispose();labUi?.dispose?.();cine.dispose();lobby?.dispose();net?.dispose();team?.dispose();chat?.dispose();if(net){client.voice?.dispose();void client.close();document.body.classList.remove('br-network','br-coop-game');}renderer.setAnimationLoop(null);for(const remove of listeners)remove();for(const n of audioNodes){n.stop?.();n.disconnect();}encounter.dispose();m2layer?.dispose();interactionAudio?.dispose();objectives.dispose();survivor.dispose();testSurvivor?.dispose();beam.removeFromParent();beamTarget.removeFromParent();void context?.close();post.dispose();world.dispose();renderer.dispose();renderer.domElement.remove();root.remove();}
  on(window,'pagehide',dispose,{once:true});el('[data-action="start"]').focus();
+ if(autostart&&!net){setPause(false);on(renderer.domElement,'click',()=>{if(!paused)capture();});el('.br-toast').textContent='Click to look around.';}
  if(net)setPause(false);else if(new URLSearchParams(location.search).has('join'))setTimeout(()=>{if(!disposed)multiplayer();},0);
  let labUi=null;
  if(lab)void import('./monochrome2-test-lab.js').then(({installMonochrome2TestLab})=>{if(!disposed)labUi=installMonochrome2TestLab(lab,{spawnRigPlayer:spawnRigTestPlayer,switchRigControl});}).catch(error=>{console.error(error);el('.br-toast').textContent='The Monochrome 2 test lab could not load.';});
