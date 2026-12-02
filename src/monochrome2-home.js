@@ -1,4 +1,43 @@
+import * as T from 'three';
+import {createBackroomsWorld} from './backrooms-world.js';
 import './monochrome2-home.css';
+
+/**
+ * Render a still from the real Level 0 world for the menu backdrop.
+ * This deliberately uses the same world builder, textures, lighting and spawn as gameplay.
+ */
+function renderLevelZeroBackdrop(image){
+ let world,renderer;
+ try{
+  world=createBackroomsWorld();
+  renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});
+  renderer.setPixelRatio(1);
+  const width=window.innerWidth||1280,height=window.innerHeight||720;
+  const scale=Math.min(1.25,1800/Math.max(width,height));
+  const renderWidth=Math.max(1,Math.round(width*scale));
+  const renderHeight=Math.max(1,Math.round(height*scale));
+  renderer.setSize(renderWidth,renderHeight,false);
+  renderer.outputColorSpace=T.SRGBColorSpace;
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.12;
+
+  const pose=world.map.spawn;
+  const viewer={x:pose.x,z:pose.z,y:0};
+  const camera=new T.PerspectiveCamera(68,renderWidth/renderHeight,.06,120);
+  camera.position.set(pose.x,1.68,pose.z);
+  camera.rotation.order='YXZ';
+  camera.rotation.set(0,pose.yaw,0);
+  world.update(0,viewer,true,1,false);
+  renderer.render(world.scene,camera);
+  image.src=renderer.domElement.toDataURL('image/jpeg',.93);
+ }catch(error){
+  console.warn('Could not render the Level 0 menu backdrop.',error);
+ }finally{
+  world?.dispose();
+  renderer?.dispose();
+  renderer?.forceContextLoss();
+ }
+}
 
 /**
  * Monochrome 2 home screen. Keep the existing callbacks and { back, close } contract:
@@ -9,14 +48,7 @@ export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
  root.className='m2-home';
  root.setAttribute('aria-label','Monochrome 2 home');
  root.innerHTML=
-  '<div class="m2-home-world" aria-hidden="true">'+
-   '<div class="m2-room-ceiling"><i></i><i></i><i></i><i></i></div>'+
-   '<div class="m2-room-wall m2-room-wall-left"></div>'+
-   '<div class="m2-room-back-wall"><div class="m2-room-door"><i></i></div></div>'+
-   '<div class="m2-room-wall m2-room-wall-right"></div>'+
-   '<div class="m2-room-floor"></div>'+
-   '<div class="m2-room-pipes"></div>'+
-  '</div>'+
+  '<img class="m2-home-background" alt="" aria-hidden="true">'+
   '<div class="m2-home-atmosphere" aria-hidden="true"></div>'+
   '<section class="m2-home-menu" aria-label="Monochrome 2 menu">'+
    '<div class="m2-home-sign-edge" aria-hidden="true"></div>'+
@@ -43,6 +75,8 @@ export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
   '<div class="m2-home-corner-note" aria-hidden="true"><span>PROPERTY OF NO ONE</span><i></i><span>ROOM COUNT: UNKNOWN</span></div>';
  document.body.classList.add('overlay-open');
  document.body.append(root);
+ renderLevelZeroBackdrop(root.querySelector('.m2-home-background'));
+
  let closed=false;
  const close=()=>{if(closed)return;closed=true;root.remove();document.body.classList.remove('overlay-open');};
  const back=button=>()=>{root.hidden=false;button.focus();};
