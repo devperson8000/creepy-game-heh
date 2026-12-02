@@ -4,7 +4,7 @@
  * `npm run dev`) overrides the constant below without a code change, e.g. `2026-12-05T20:00:00+11:00`; set the
  * constant to null to keep the gate sealed. The server clock is authoritative.
  */
-export const MONOCHROME2_RELEASE_AT='2026-12-02T19:00:00+11:00';
+export const MONOCHROME2_RELEASE_AT='2026-12-03T16:30:00+11:00';
 export const MONOCHROME2_RELEASE_VERSION='monochrome2-level0-1';
 /** Parse a configured release time; anything that is not a real date means "not scheduled". */
 export function parseReleaseAt(value){
