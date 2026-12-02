@@ -5,7 +5,7 @@ import {loadPlayerAvatarAsset,createPlayerAvatar} from './player-avatar.js';
 import {createBackroomsWorld} from './backrooms-world.js';
 import {createCreature,applyRunning} from './creature.js';
 import {MONOCHROME2_SHELVES} from './monochrome2-collision.js';
-import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING,monochrome2DialogueDuration} from './monochrome2-intro-timeline.js';
+import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,MONOCHROME2_SUPPLY_RUN_CUT,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING,monochrome2DialogueDuration} from './monochrome2-intro-timeline.js';
 import './monochrome2-intro.css';
 
 /**
@@ -683,7 +683,7 @@ function update(t){
   }else titlePlane.visible=false;
  }
  if(t>=68.5)showTitle();
- if(!embedded&&t>=MONOCHROME2_DURATION&&!finishFired){finishFired=true;for(const listener of [...finishListeners]){try{listener();}catch(error){console.error(error);}}}
+ if(!embedded&&t>=(supplyRun?MONOCHROME2_SUPPLY_RUN_CUT:MONOCHROME2_DURATION)&&!finishFired){finishFired=true;for(const listener of [...finishListeners]){try{listener();}catch(error){console.error(error);}}}
  renderer.render(scene,camera);
 }
 function animate(now){

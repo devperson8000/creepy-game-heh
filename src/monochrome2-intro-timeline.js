@@ -1,4 +1,6 @@
 export const MONOCHROME2_DURATION=78;
+// Launch Supply Run ends the instant the hazmat's walk reaches the bottom of the stairs (lead z=-39.92 at 44.2s).
+export const MONOCHROME2_SUPPLY_RUN_CUT=44.2;
 
 export const MONOCHROME2_DIALOGUE=[
  {id:'basement',at:.8,end:4.15,speaker:'LEAD',voice:'lead',text:'That place was a nightmare. I cannot believe we got out.',rate:.97,pitch:1},

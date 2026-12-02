@@ -17,9 +17,24 @@ const fatal=error=>{
 };
 /** Same page, new address: `/` plus whatever the visit carried (an invite's ?join=, for one). */
 const setAddress=path=>{try{history.replaceState(history.state,'',path+location.search+location.hash);}catch{}};
-async function startPlay(){
+async function startLevel(){
  const {startMonochrome2Play}=await import('./monochrome2-play.js');
  return startMonochrome2Play({alreadyReleased:true});
+}
+/** After the edit (and for returning players): the Monochrome 2 home screen, then Level 0 or the existing lobby. */
+async function startPlay(){
+ if(new URLSearchParams(location.search).has('join'))return startLevel(); // an invite goes straight in, as before
+ const {showMonochrome2Home}=await import('./monochrome2-home.js');
+ return new Promise(resolve=>{
+  const done=game=>resolve(game);
+  showMonochrome2Home({
+   onSingle:()=>startLevel().then(done).catch(fatal),
+   onMulti:async({back,close})=>{
+    const [{createBackroomsLobby},{startBackrooms}]=await Promise.all([import('./backrooms-lobby.js'),import('./backrooms.js')]);
+    createBackroomsLobby({variant:'monochrome2',onClose:back,onStart:data=>{close();done(startBackrooms(document.querySelector('#scene'),{...data,variant:'monochrome2'}));}});
+   }
+  });
+ });
 }
 /** Install the title-card handoff; after the player enters, play the edit before starting Level 0. */
 async function wireFinish(runtime){

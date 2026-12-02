@@ -14,13 +14,15 @@ export const BACTERIA_SOUNDS=Object.freeze({
 });
 // These are intentionally stronger than the original mix. A dedicated compressor below
 // catches peaks so the louder one-shots do not produce harsh digital clipping.
+/** The knock clip raises the arm by ~0.3 s and raps from ~0.6 s; the 7-knock sound starts there on every loop. */
+export const KNOCK_CLIP_CUE=.6;
 export const BACTERIA_AUDIO=Object.freeze({range:34,knockRange:30,noticeRange:38,chaseGain:3.4,knockGain:4,noticeGain:1,scareGain:4});
 /** Distance -> 0..1 gain: full inside 2 m, silent at `range`, a steady curve in between. */
 export const proximityGain=(distance,range)=>!Number.isFinite(distance)||distance>=range?0:Math.pow(Math.max(0,Math.min(1,(range-Math.max(2,distance))/(range-2))),1.6);
 export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
  let context=null,master=null,limiter=null,listener=null,disposed=false,loop=null,loopGain=null,loopPan=null,loopFilter=null,scare=null;
  const buffers={},loading=new Map(),last={knocks:0,notices:0},abort=new AbortController(),playing=new Set();
- let pendingKnocks=0,nextKnockAt=0;
+ let pendingKnocks=0,nextKnockAt=0,lastClip=-1;
  function output(){return limiter??master;}
  function load(name){
   if(buffers[name])return Promise.resolve(buffers[name]);
@@ -56,7 +58,7 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
    for(const n of Object.keys(urls))void load(n);
   },
   /** Call every frame with the Bacteria's state and the listener. */
-  update({listener:l,source,mode,knocks=0,notices=0,paused=false,occluded=false,delta=1/60}){
+  update({listener:l,source,mode,knocks=0,notices=0,knockClip=null,paused=false,occluded=false,delta=1/60}){
    if(disposed||!context||!l)return;listener=l;
    if(paused){if(loopGain)loopGain.gain.setTargetAtTime(0,context.currentTime,.05);pendingKnocks=0;last.knocks=knocks;last.notices=notices;return;}
    const at={x:source.x,y:1.2,z:source.z};
@@ -65,11 +67,16 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
    const newKnocks=Math.max(0,Math.floor(knocks-last.knocks));
    if(newKnocks)pendingKnocks=Math.min(8,pendingKnocks+newKnocks);
    last.knocks=knocks;
-   if(mode==='knock'&&pendingKnocks>0&&buffers.knock&&context.state==='running'&&context.currentTime>=nextKnockAt){
+   if(Number.isFinite(knockClip)&&mode==='knock'){
+    // Locked to the actor's knock animation: one burst each time the clip's arm reaches the wall.
+    if(lastClip<KNOCK_CLIP_CUE&&knockClip>=KNOCK_CLIP_CUE)shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange);
+    lastClip=knockClip;pendingKnocks=0;
+   }else if(mode!=='knock'){lastClip=-1;pendingKnocks=0;}
+   else if(pendingKnocks>0&&buffers.knock&&context.state==='running'&&context.currentTime>=nextKnockAt){
     if(shot('knock',at,BACTERIA_AUDIO.knockGain*(occluded?.55:1),BACTERIA_AUDIO.knockRange)){
      pendingKnocks--;nextKnockAt=context.currentTime+1.0;
     }
-   }else if(mode!=='knock')pendingKnocks=0;
+   }
    if(notices>last.notices){shot('notice',at,BACTERIA_AUDIO.noticeGain*(occluded?.6:1),BACTERIA_AUDIO.noticeRange);}
    last.notices=notices;
    const hunting=mode==='chase'||mode==='notice';ensureLoop();

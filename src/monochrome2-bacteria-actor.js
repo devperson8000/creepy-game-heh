@@ -27,6 +27,8 @@ export async function createBacteriaActor(scene,slot){
  return {
   root,get model(){return model;},actions,clipFor,
   get clip(){return active?.getClip().name??null;},
+  /** Seconds into the current loop of the knock clip, or null when it is not the knock clip. */
+  get knockTime(){return active&&active.getClip().name==='knock'?active.time%active.getClip().duration:null;},
   update({x,z,yaw,mode,speed=0,visible=true},delta){
    if(disposed)return;
    root.visible=visible&&mode!=='absent';root.position.set(x,0,z);root.rotation.y=yaw;

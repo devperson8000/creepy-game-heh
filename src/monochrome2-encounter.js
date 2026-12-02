@@ -102,7 +102,7 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
  function entityState(){return {mode:state.mode,x:state.x,z:state.z,yaw:state.yaw,speed:state.speed,tier:tierFromRound(round())};}
  function lowerEntityState(){return {mode:lowerState.mode,x:lowerState.x,z:lowerState.z,yaw:lowerState.yaw,speed:lowerState.speed,tier:tierFromRound(round())};}
  function bacteriaState(){return {mode:bState.mode,x:bState.x,z:bState.z,yaw:bState.yaw,speed:bState.speed,tier:tierFromRound(round()),knocks:bState.knocks,notices:bState.notices,chases:bState.chases};}
- function presentBacteria(es,dt,player,yaw=0,paused=false){bAudio?.update({listener:{x:player.x,y:(player.y??0)+(player.crouch?1.05:1.68),z:player.z,yaw},source:{x:es.x,z:es.z},mode:es.mode,knocks:es.knocks,notices:es.notices,paused,delta:dt,occluded:es.mode==='absent'?false:space.wallsBetween(es,player)>0});bActor?.update({x:es.x,z:es.z,yaw:es.yaw,mode:es.mode,speed:es.speed,visible:(player.y??0)>-.25||dist(es,player)<40},dt);}
+ function presentBacteria(es,dt,player,yaw=0,paused=false){bAudio?.update({listener:{x:player.x,y:(player.y??0)+(player.crouch?1.05:1.68),z:player.z,yaw},source:{x:es.x,z:es.z},mode:es.mode,knocks:es.knocks,notices:es.notices,knockClip:bActor?.knockTime??null,paused,delta:dt,occluded:es.mode==='absent'?false:space.wallsBetween(es,player)>0});bActor?.update({x:es.x,z:es.z,yaw:es.yaw,mode:es.mode,speed:es.speed,visible:(player.y??0)>-.25||dist(es,player)<40},dt);}
  let lowerFocus=false;
  function present(es,les,dt,player,yaw,pitch,paused){
   const listener={x:player.x,y:(player.y??0)+(player.crouch?1.05:1.68),z:player.z,yaw,pitch:pitch??0};
