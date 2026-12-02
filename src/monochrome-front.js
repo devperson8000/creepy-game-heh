@@ -5,9 +5,11 @@ import {prepareMonochrome2Edit} from './monochrome2-edit.js';
 import {monochrome2Release} from './monochrome2-release.js';
 import {createWarmer,LEVEL0_ASSETS} from './monochrome2-warm.js';
 import {readRehearsal} from './monochrome2-rehearsal.js';
+import {CLEAN_LAUNCH} from './launch-mode.js';
+import {getSupplyRun} from './monochrome2-supply-run.js';
+import {getCountdownStage} from './monochrome2-countdown-stage.js';
 
 const TITLE='MONOCHROME 2 — In the Backrooms';
-
 const fatal=error=>{
  console.error(error);
  const message=document.querySelector('#error');
@@ -15,45 +17,48 @@ const fatal=error=>{
 };
 /** Same page, new address: `/` plus whatever the visit carried (an invite's ?join=, for one). */
 const setAddress=path=>{try{history.replaceState(history.state,'',path+location.search+location.hash);}catch{}};
-
 async function startPlay(){
  const {startMonochrome2Play}=await import('./monochrome2-play.js');
  return startMonochrome2Play({alreadyReleased:true});
 }
-
-/** Cinematic, then the edit, then Level 0 at `/`: required once after the release. */
+/** Install the title-card handoff; after the player enters, play the edit before starting Level 0. */
+async function wireFinish(runtime){
+ const {installMonochrome2Handoff}=await import('./monochrome2-handoff.js');
+ const edit=prepareMonochrome2Edit(); // preloads while the cinematic plays
+ installMonochrome2Handoff(runtime,{start:async()=>{
+  const {game}=await completeIntro({runtime,edit,seen:introSeen,startPlay,setAddress});
+  return game;
+ }});
+}
+/** At zero, open the supply run in this same page without a Play button or a full page reload. */
+export async function openMonochrome2InPlace({closeHome}={}){
+ try{
+  await getSupplyRun().open({closeHome,afterBegin:runtime=>{
+   document.title=TITLE;window.monochrome2Intro=runtime;setAddress(MONOCHROME2_HOME);
+   void wireFinish(runtime).catch(fatal);
+   getCountdownStage().hide({fade:true});
+  }});
+ }catch(error){console.error(error);location.assign('/');}
+}
+/** A fresh visitor after release gets the supply run automatically. */
 async function introRequired(){
  document.title=TITLE;
  const {startMonochrome2Intro}=await import('./monochrome2-intro.js');
- const runtime=startMonochrome2Intro();
+ const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
  window.monochrome2Intro=runtime;
- // The current cinematic exposes a ready/play/dispose runtime rather than the
- // previous onFinish callback. Reuse its existing title-card handoff.
- const {installMonochrome2Handoff}=await import('./monochrome2-handoff.js');
- installMonochrome2Handoff(runtime,{start:async()=>{
-  introSeen.mark();
-  return startPlay();
- }});
-
+ void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
+ await wireFinish(runtime);
 }
-
-/** The cinematic as a preview before the release; its Enter button goes through the edit once the release opens. */
+/** Before release, /monochrome2 remains a cinematic preview; entering after release uses the edit handoff. */
 async function introPreview(){
  document.title=TITLE;
  const {startMonochrome2Intro}=await import('./monochrome2-intro.js');
  const runtime=startMonochrome2Intro();
  window.monochrome2Intro=runtime;
- const {installMonochrome2Handoff}=await import('./monochrome2-handoff.js');
- installMonochrome2Handoff(runtime,{enter:async rt=>{
-  const {game}=await completeIntro({runtime:rt,edit:prepareMonochrome2Edit(),seen:introSeen,startPlay,setAddress});
-  return game;
- }});
+ await wireFinish(runtime);
 }
-
 export function startFront({pathname=location.pathname}={}){
- // A launch rehearsal (armed on /testlaunch) shows a small pill so the pretend clock is never mistaken for the real one.
- if(readRehearsal())void import('./monochrome2-rehearsal-banner.js').then(({startRehearsalBanner})=>startRehearsalBanner({seen:introSeen})).catch(()=>{});
- // Development rehearsal (`?releaseIn=20`): start from a clean slate so the whole flow can be replayed.
+ if(!CLEAN_LAUNCH&&readRehearsal())void import('./monochrome2-rehearsal-banner.js').then(({startRehearsalBanner})=>startRehearsalBanner({seen:introSeen})).catch(()=>{});
  if(import.meta.env?.DEV&&new URLSearchParams(location.search).has('releaseIn'))introSeen.clear();
  return runEntry({
   pathname,release:monochrome2Release,seen:introSeen,setAddress,

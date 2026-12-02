@@ -9,14 +9,14 @@ export const MANUAL_KEY='monochrome2.launch-manual-ticks';
 
 /** Each scenario arms a rehearsal, sets what the browser remembers, and opens the real page a player would use. */
 export const SCENARIOS=Object.freeze([
- {id:'first-visit',title:'First-time player, everything healthy',mode:'server',open:'input',seen:'clear',path:'/',
-  expect:['The Monochrome 1 home screen shows the countdown ticking, with the date and an "IN YOUR TIME" line.','At zero the panel says "Monochrome 2 is opening" and the page reloads by itself within about 2 seconds.','The cinematic start screen appears. PLAY CINEMATIC runs it with no replay button, ending on the title card.','The edit then plays full-screen on its own: no controls, no skip, with sound (or a CONTINUE button if the browser blocks sound).','Level 0 starts with the address bar showing /.','The "Original game" link on the start panel goes to /monochrome1.']},
- {id:'outage',title:'First-time player, release server is down',mode:'outage',open:'input',seen:'clear',path:'/',
-  expect:['The countdown still runs (counting on the release time built into the app).','It opens about 15 seconds AFTER zero, not at zero.','Everything after that is the same as the healthy first visit.']},
- {id:'returning',title:'Returning player (has seen the intro)',mode:'server',open:0,seen:'mark',path:'/',
-  expect:['/ goes straight to Level 0: no home screen, no cinematic, no edit.','The address bar shows /.']},
- {id:'monochrome1',title:'Someone on /monochrome1 when it opens',mode:'server',open:'input',seen:'clear',path:'/monochrome1',
-  expect:['The countdown shows on the Monochrome 1 menu.','At zero the page does NOT reload: it says "Monochrome 2 is out" and shows a Play Monochrome 2 button.','The button takes you to / and into the cinematic.']},
+ {id:'first-visit',title:'First-time player — exact launch flow',mode:'server',open:'input',seen:'clear',path:'/',
+  expect:['The homepage shows the Monochrome 2 release countdown.','At 60 seconds the fullscreen countdown takes over.','At zero the supply-run cinematic starts automatically in the same page.','Dialogue captions and TTS play in sequence; a click may be needed to unlock sound.','The current film reaches its title card and the player selects ENTER LEVEL 0.','The updated edit video plays full-screen, then Level 0 loads.']},
+ {id:'outage',title:'First-time player — release API outage fallback',mode:'outage',open:'input',seen:'clear',path:'/',
+  expect:['The countdown uses the release time built into the app.','It stays closed until the 15-second outage grace has passed.','The same first-visit cinematic and edit flow follows.']},
+ {id:'returning',title:'Returning player — gameplay shortcut',mode:'server',open:0,seen:'mark',path:'/',
+  expect:['The rehearsal clock is already open and the intro is marked as seen in this browser.','The player goes straight to Monochrome 2 gameplay.']},
+ {id:'monochrome1',title:'Player still on Monochrome 1 when release opens',mode:'server',open:'input',seen:'clear',path:'/monochrome1',
+  expect:['Monochrome 1 remains available.','At release, the page shows the Play Monochrome 2 option rather than pulling the player away.','Selecting it enters the first-visit Monochrome 2 flow.']},
 ]);
 
 /** Arms a scenario and returns the path to open. Pure apart from storage, so it can be tested. */
@@ -32,13 +32,13 @@ export function resetRehearsal({storage=globalThis.localStorage,session=globalTh
 }
 
 export const MANUAL_CHECKS=Object.freeze([
- {group:'Home screen',items:['The countdown digits tick every second and never jump or flicker','The date line and the "IN YOUR TIME" line read correctly','The last minute turns pale yellow, with no flashing','It looks right on a phone in portrait','It looks right on a phone in landscape']},
- {group:'Opening',items:['At zero the page reopens by itself within about 2 seconds','A tab in the background opens when you come back to it','A co-op waiting room is NOT pulled away at zero','/monochrome1 shows a Play button at zero instead of reloading']},
- {group:'Cinematic',items:['The start screen appears and PLAY CINEMATIC works','Sound plays','There is no replay button, and it ends on the title card','The edit starts by itself right after']},
- {group:'The edit',items:['It plays full-screen with no controls and cannot be skipped','Picture and sound stay in sync','If sound is blocked, the CONTINUE button works','After it ends, Level 0 appears within about a second','The hazmat at the end of the edit matches the character you spawn as']},
- {group:'Level 0',items:['The address bar shows /','The start panel appears and ENTER works','The Original game link goes to /monochrome1','The Bacteria appears and its jumpscare plays on a catch']},
- {group:'Returning and new visitors',items:['A second visit skips straight to Level 0','A private window shows the cinematic and the edit again']},
- {group:'Devices and networks',items:['Desktop Chrome','Safari','Firefox','iPhone','Android','Throttled to Slow 4G: the edit still starts within a few seconds']}
+ {group:'Countdown and release',items:['Homepage countdown is accurate and ticks smoothly','Fullscreen countdown takes over at exactly 60 seconds','The final ten seconds are legible and do not flash excessively','At zero, the supply-run film starts automatically without a page reload','A background tab starts when the player returns']},
+ {group:'Supply run and dialogue',items:['The supply-run scene starts without an extra Play button when audio is already unlocked','All eight dialogue lines appear in the correct order','Each caption appears and disappears in sync with its spoken line','Muting silences speech but captions remain readable','The film pauses while the tab is hidden and resumes at the same moment','Current build reaches the title card and shows ENTER LEVEL 0']},
+ {group:'Updated edit',items:['Updated 1080p edit is the file that loads','Video fills the screen without player controls','Picture and audio stay in sync','CONTINUE works if the browser blocks autoplay with sound','After the edit ends, Level 0 loads']},
+ {group:'Level 0 gameplay',items:['Level 0 loads with no missing models or textures','Player movement, camera and collision work','Single-player entry works','Multiplayer entry and party joining work','Players can see and interact with other party members']},
+ {group:'Hazmat and monster encounters',items:['Hazmat downed pose on Monochrome catch lies naturally on the back','Hazmat downed pose on Bacteria catch curls naturally on the side','Hands, feet and body stay on the floor without clipping','Revive transition blends cleanly','Bacteria chase sound plays at the right time','Door-knocking sound plays for knocks','Bacteria jumpscare uses Bacteria visual and sound','Monochrome jumpscare uses Monochrome visual and sound','Repeated encounters do not stack or leave sounds playing']},
+ {group:'Ending and teaser',items:['Final vent uses the same hazmat suit as gameplay','Hands plant naturally while crawling','Camera follows the vent crawl smoothly','Final screen fades to black','COMING SOON / MONOCHROME 3 / THE POOL ROOMS appears']},
+ {group:'Devices and privacy',items:['Desktop Chrome','Safari','Firefox','iPhone portrait and landscape','Android where supported','Test-only pages require their password and are not exposed in clean launch build']}
 ]);
 
 /* ---------------------------------------------------------------- browser-only checks */

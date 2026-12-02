@@ -27,7 +27,7 @@ export const lowerHuntable=p=>alive(p)&&layerOf(p)==='lower'&&(p.x??0)>=42.5&&!i
  *  actorFactory(scene,slot) -> Promise<{update,clack,dispose}>
  *  audioFactory() -> {attach(context,master),gesture(),update(frame),jumpscare(),dispose()} | null
  */
-export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME_SLOT,seed=0x4D32,actorFactory=null,audioFactory=null,onNotice=()=>{},bacteriaSlot=BACTERIA_SLOT,bacteriaActorFactory=null,lowerSlot=MONOCHROME_LOWER_SLOT}={}){
+export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME_SLOT,seed=0x4D32,actorFactory=null,audioFactory=null,onNotice=()=>{},bacteriaAudioFactory=null,bacteriaSlot=BACTERIA_SLOT,bacteriaActorFactory=null,lowerSlot=MONOCHROME_LOWER_SLOT}={}){
  const space=createMonochrome2Space(world.map,round,{region:'maze'}),lowerSpace=createMonochrome2Space(world.map,round,{region:'lower'});
  // Interaction checks (can the player see the target) keep Level 0's own walk-line test.
  const baseNav=createNavigator((x,z)=>canWalkLevelZero(world.map,x,z,.35),{...world.map.bounds,spacing:.5});
@@ -39,7 +39,7 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
  const layerSeen=new Map();let lowerActor=null,lowerWasAttack=false,lowerReady=Promise.resolve();
  const state=brain.state,steps=footstepEmitter(),balance=new Map(),voiceClock=new Map();
  const track=createRemoteTrack();let wasAttack=false;
- let noises=[],actor=null,audio=audioFactory?.()??null,disposed=false,ready=Promise.resolve(),lastTime=0,telegraphDistance=Infinity;
+ let noises=[],actor=null,audio=audioFactory?.()??null,bAudio=bacteriaAudioFactory?.()??null,disposed=false,ready=Promise.resolve(),lastTime=0,telegraphDistance=Infinity;
  if(actorFactory)ready=Promise.resolve(actorFactory(world.scene,slot)).then(a=>{if(disposed)a?.dispose?.();else actor=a;}).catch(error=>{onNotice('Monochrome could not load. Level 0 continues without him.');console.error(error);});
  if(actorFactory)lowerReady=Promise.resolve(actorFactory(world.scene,lowerSlot)).then(a=>{if(disposed)a?.dispose?.();else lowerActor=a;}).catch(error=>{console.error(error);});
  // The Bacteria is the monster of the level. It only runs once its model has loaded (never an invisible killer);
@@ -102,7 +102,7 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
  function entityState(){return {mode:state.mode,x:state.x,z:state.z,yaw:state.yaw,speed:state.speed,tier:tierFromRound(round())};}
  function lowerEntityState(){return {mode:lowerState.mode,x:lowerState.x,z:lowerState.z,yaw:lowerState.yaw,speed:lowerState.speed,tier:tierFromRound(round())};}
  function bacteriaState(){return {mode:bState.mode,x:bState.x,z:bState.z,yaw:bState.yaw,speed:bState.speed,tier:tierFromRound(round()),knocks:bState.knocks,notices:bState.notices,chases:bState.chases};}
- function presentBacteria(es,dt,player){bActor?.update({x:es.x,z:es.z,yaw:es.yaw,mode:es.mode,speed:es.speed,visible:(player.y??0)>-.25||dist(es,player)<40},dt);}
+ function presentBacteria(es,dt,player,yaw=0,paused=false){bAudio?.update({listener:{x:player.x,y:(player.y??0)+(player.crouch?1.05:1.68),z:player.z,yaw},source:{x:es.x,z:es.z},mode:es.mode,knocks:es.knocks,notices:es.notices,paused,delta:dt,occluded:es.mode==='absent'?false:space.wallsBetween(es,player)>0});bActor?.update({x:es.x,z:es.z,yaw:es.yaw,mode:es.mode,speed:es.speed,visible:(player.y??0)>-.25||dist(es,player)<40},dt);}
  let lowerFocus=false;
  function present(es,les,dt,player,yaw,pitch,paused){
   const listener={x:player.x,y:(player.y??0)+(player.crouch?1.05:1.68),z:player.z,yaw,pitch:pitch??0};
@@ -128,7 +128,7 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
   interaction(player,targetId){emit(interactionNoise(targetId,{x:player.x,z:player.z,id:idOf(player)}));},
   distract(){return false;},unlock(){},
   protect(id,time){brain.protect(id,time);},
-  attachAudio(context,master){audio?.attach?.(context,master);},
+  attachAudio(context,master){audio?.attach?.(context,master);bAudio?.attach?.(context,master);},
   audioGesture(){audio?.gesture?.();},
   /**
    * Solo: targets null -> just `player`. Co-op host: every player in the shared state.
@@ -139,11 +139,12 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
    if(paused){present(entityState(),lowerEntityState(),0,player,yaw,pitch,true);return {caught:false,scare:false,ready:true,downedIds:[]};}
    const list=targets??[{...player,id:SOLO}];
    const {result,lowerResult,bResult}=simulate(dt,time,list,voices);
-   present(entityState(),lowerEntityState(),dt,player,yaw,pitch,false);if(bOnline)presentBacteria(bacteriaState(),dt,player);
+   present(entityState(),lowerEntityState(),dt,player,yaw,pitch,false);if(bOnline)presentBacteria(bacteriaState(),dt,player,yaw);
    const downs=[...result.caught.map(id=>({id,by:'Monochrome'})),...lowerResult.caught.filter(id=>!result.caught.includes(id)).map(id=>({id,by:'Monochrome'})),...bResult.caught.filter(id=>!result.caught.includes(id)&&!lowerResult.caught.includes(id)).map(id=>({id,by:'Bacteria'}))];
    const downedIds=downs.map(d=>d.id);
    // Only Monochrome's metal jumpscare plays here; the Bacteria's is designed separately.
    if(result.caught.length||lowerResult.caught.length){audio?.jumpscare?.();}
+   if(bResult.caught.length&&!result.caught.length&&!lowerResult.caught.length)bAudio?.jumpscare?.();
    // A team of one has nobody to revive it.
    const everyoneDown=downedIds.length>0&&list.filter(p=>!p.downed&&!p.lost).every(p=>downedIds.includes(idOf(p)));
    const spotted=result.spotted||lowerResult.spotted||bResult.spotted;
@@ -171,13 +172,13 @@ export function createMonochrome2Encounter(world,{round=()=>({}),slot=MONOCHROME
     bOnline=bOnline||!!bActor;
     Object.assign(bState,{x:eb.x,z:eb.z,yaw:eb.yaw,mode:eb.mode,speed:eb.speed,knocks:eb.knocks,notices:eb.notices,chases:eb.chases});
     bTrack.push(eb);const shown=bTrack.step(paused?0:dt)??eb;
-    if(bActor&&!paused)presentBacteria({...eb,x:shown.x,z:shown.z,yaw:shown.yaw},dt,player);
-    bWasAttack=eb.mode==='attack';
+    if(bActor&&!paused)presentBacteria({...eb,x:shown.x,z:shown.z,yaw:shown.yaw},dt,player,yaw);
+    if(eb.mode==='attack'&&!bWasAttack&&!paused)bAudio?.jumpscare?.();bWasAttack=eb.mode==='attack';
    }else if(bActor)bActor.update({x:bState.x,z:bState.z,yaw:0,mode:'absent',speed:0,visible:false},0);
    return {caught:false,scare:false,ready:true};
   },
   reset(){lowerBrain.reset();lowerTrack.reset();lowerWasAttack=false;lowerWasReleased=false;layerSeen.clear();bacteria.reset();bTrack.reset();bWasAttack=false;visit.index=0;planVisit(pick(MONOCHROME_VISITS.first));wasReleased=false;brain.reset();track.reset();wasAttack=false;noises=[];balance.clear();voiceClock.clear();steps.reset();telegraphDistance=Infinity;},
-  dispose(){disposed=true;lowerActor?.dispose?.();lowerActor=null;actor?.dispose?.();bActor?.dispose?.();audio?.dispose?.();actor=null;bActor=null;audio=null;}
+  dispose(){disposed=true;lowerActor?.dispose?.();lowerActor=null;actor?.dispose?.();bActor?.dispose?.();audio?.dispose?.();bAudio?.dispose?.();actor=null;bActor=null;audio=null;}
  };
 }
 export {TELEGRAPH};

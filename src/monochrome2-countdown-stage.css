@@ -1,0 +1,22 @@
+/* Monochrome 2: the full-screen countdown for the last minute. Colour and opacity only, nothing flashes. */
+html.m2-stage-open,html.m2-stage-open body{overflow:hidden}
+.m2-stage{position:fixed;inset:0;z-index:2147482000;display:grid;place-items:center;padding:clamp(20px,5vw,64px);text-align:center;
+ color:#e9edde;background:radial-gradient(ellipse at 50% 44%,#2a2a14 0%,#14140a 38%,#060603 100%);opacity:0;transition:opacity .7s ease}
+.m2-stage[hidden]{display:none}
+.m2-stage.is-on{opacity:1}
+.m2-stage::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff06 0,#ffffff06 1px,transparent 1px,transparent 4px);mix-blend-mode:overlay}
+.m2-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 38%,#000000b8 100%)}
+.m2-stage-inner{position:relative;z-index:1;display:grid;gap:clamp(8px,1.6vmin,18px);justify-items:center;max-width:100%}
+.m2-stage-kicker{margin:0;color:#b9b684;font:600 clamp(11px,1.7vmin,16px)/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.42em;text-indent:.42em}
+.m2-stage-number{font:500 clamp(150px,44vmin,520px)/.9 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:#ecebd2;text-shadow:0 0 .22em #d9d28a40,0 0 1.1em #b8b05a26;transition:color 1s ease}
+.m2-stage.is-tick .m2-stage-number{animation:m2-stage-tick .5s ease-out}
+.m2-stage-unit{margin:0;color:#a7a574;font:600 clamp(12px,2vmin,20px)/1.4 ui-monospace,monospace;letter-spacing:.5em;text-indent:.5em}
+.m2-stage-copy{margin:clamp(10px,3vmin,34px) 0 0;color:#7e7c58;font:clamp(10px,1.5vmin,14px)/1.6 ui-monospace,monospace;letter-spacing:.3em;text-indent:.3em}
+.m2-stage[data-phase="final"] .m2-stage-number{color:#f5e9a3}
+.m2-stage[data-phase="opening"] .m2-stage-number{color:#f7f3d2}
+.m2-stage-sound{margin-top:clamp(18px,5vmin,56px);padding:12px 22px;border:1px solid #b9b68466;background:#0a0a0488;color:#d8d5a4;font:700 clamp(10px,1.5vmin,13px)/1.4 ui-monospace,monospace;letter-spacing:.28em;cursor:pointer;animation:m2-stage-breathe 2.6s ease-in-out infinite}
+.m2-stage-sound[hidden]{display:none}
+.m2-stage-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@keyframes m2-stage-tick{from{transform:scale(1.035);opacity:.78}to{transform:scale(1);opacity:1}}
+@keyframes m2-stage-breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.m2-stage,.m2-stage-number{transition:none}.m2-stage.is-tick .m2-stage-number{animation:none}.m2-stage-sound{animation:none;opacity:.9}}

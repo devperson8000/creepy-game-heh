@@ -1,3 +1,4 @@
+import {createSpeechDirector} from '../src/monochrome2-speech.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -214,17 +215,29 @@ test('all timeline values are clamped to the complete cinematic duration',()=>{
 
 
 test('dialogue playback queues every line and lets each utterance finish naturally',()=>{
- const source=readFileSync(new URL('../src/monochrome2-intro.js',import.meta.url),'utf8');
- const sayStart=source.indexOf('function say(cue,windowState){');
- const updateStart=source.indexOf('function updateNarration(time){',sayStart);
- const titleStart=source.indexOf('function showTitle()',updateStart);
- assert.ok(sayStart>=0&&updateStart>sayStart&&titleStart>updateStart,'dialogue functions are present');
- const saySource=source.slice(sayStart,updateStart);
- const updateSource=source.slice(updateStart,titleStart);
- assert.ok(saySource.includes('synth.speak(utterance)'),'each line is sent to SpeechSynthesis');
- assert.ok(saySource.includes('utterance.onend'),'the spoken line clears its caption on natural end');
- assert.equal(saySource.includes('synth.cancel()'),false,'queueing a later line must not cancel current speech');
- assert.equal(updateSource.includes('speechSynthesis?.cancel()'),false,'cue end must not cancel an in-progress sentence');
- assert.equal(updateSource.includes('narrationEpoch++'),false,'a later cue must not invalidate earlier speech events');
- assert.equal(source.includes('subtitleTimers'),false,'the fixed early caption timer has been removed');
+ // The cinematic hands dialogue to the speech director, which speaks one line at a time, in order, and never cuts one off
+ // to make room for the next. (It replaced the earlier say()/updateNarration() code; the guarantees are the same or stronger.)
+ const intro=readFileSync(new URL('../src/monochrome2-intro.js',import.meta.url),'utf8');
+ const speech=readFileSync(new URL('../src/monochrome2-speech.js',import.meta.url),'utf8');
+ assert.ok(intro.includes('createSpeechDirector({cues:MONOCHROME2_DIALOGUE'),'the cinematic drives all of its dialogue through the director');
+ assert.ok(intro.includes('speech.update(time)'),'and advances it with the film clock');
+ assert.equal(intro.includes('subtitleTimers'),false,'the fixed early caption timer is gone');
+ assert.equal(intro.includes('speechSynthesis.speak'),false,'nothing else in the cinematic speaks behind the director\'s back');
+ assert.ok(speech.includes('synth.speak(utterance)'),'each line is sent to SpeechSynthesis');
+ assert.ok(speech.includes('utterance.onend'),'the spoken line clears its caption on natural end');
+ const updateStart=speech.indexOf('update(time){'),updateEnd=speech.indexOf('/** Back to the start of the film. */',updateStart);
+ assert.ok(updateStart>=0&&updateEnd>updateStart,'update() is present');
+ const updateSource=speech.slice(updateStart,updateEnd);
+ assert.equal(updateSource.includes('cancel'),false,'reaching a later cue must not cancel an in-progress sentence');
+ assert.equal(updateSource.includes('epoch++'),false,'a later cue must not invalidate earlier speech events');
+ // And behaviourally: in a healthy run every line is spoken, in order, and not one is cancelled.
+ const timers=new Map();let id=0,now=0,cancels=0,current=null;const spoken=[],ended=[];
+ const synth={getVoices:()=>[{name:'Daniel',lang:'en-GB',localService:true},{name:'Samantha',lang:'en-US',localService:true},{name:'Karen',lang:'en-AU',localService:true}],addEventListener(){},removeEventListener(){},resume(){},pause(){},
+  cancel(){cancels++;},
+  speak(u){if(u.volume===0)return;spoken.push(u.text);current=u;timers.set(++id,{at:now+60,fn:()=>{u.onstart?.();timers.set(++id,{at:now+u.text.length*55,fn:()=>{ended.push(u.text);u.onend?.();}});}});}};
+ function Utterance(text){this.text=text;this.volume=1;this.rate=1;this.pitch=1;}
+ const director=createSpeechDirector({cues:MONOCHROME2_DIALOGUE,synth,Utterance,now:()=>now,setTimer:(fn,ms)=>{timers.set(++id,{at:now+ms,fn});return id;},clearTimer:key=>timers.delete(key)});
+ for(let t=0;t<45*60;t++){now+=1000/60;for(const [key,timer] of [...timers])if(timer.at<=now&&timers.has(key)){timers.delete(key);timer.fn();}director.update(now/1000);}
+ assert.deepEqual(spoken,MONOCHROME2_DIALOGUE.map(cue=>cue.text),'every line spoken, in order');
+ assert.deepEqual(ended,spoken,'and every one allowed to finish');assert.equal(cancels,0,'nothing was cut off');assert.ok(current);
 });

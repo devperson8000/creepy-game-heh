@@ -11,7 +11,7 @@ test('the passworded test route alone enables the rig test tools',()=>{
  assert.match(gate,/startMonochrome2Play\(\{alreadyReleased:true,rigTest:true\}\)/);
  assert.match(play,/rigTest=false/);
  assert.match(play,/variant:'monochrome2',rigTest/);
- assert.match(backrooms,/rigTestEnabled=m2&&rigTest&&!client&&!session/);
+ assert.match(backrooms,/rigTestEnabled=!CLEAN_LAUNCH&&m2&&rigTest&&!client&&!session/);
 });
 
 test('Player 2 uses a second clone of the existing hazmat rig',()=>{

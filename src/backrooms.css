@@ -32,3 +32,9 @@
 .br-battery.br-battery-low span{color:#e0603c;}
 @keyframes br-battery-blink{50%{opacity:.35;}}
 @media (prefers-reduced-motion:reduce){.br-battery.br-battery-low i{animation:none;}}
+
+.br-coming-soon{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;text-align:center;background:#000;color:#e9e6d8;pointer-events:none;font-family:ui-monospace,Menlo,Consolas,monospace;opacity:0}
+.br-coming-soon[hidden]{display:none}
+.br-coming-soon small{letter-spacing:.5em;font-size:clamp(.7rem,1.6vw,1rem);color:#c9b95a}
+.br-coming-soon h1{margin:0;font-weight:700;letter-spacing:.28em;font-size:clamp(1.6rem,6vw,4rem);text-shadow:0 0 18px rgba(233,230,216,.25)}
+.br-coming-soon p{margin:0;letter-spacing:.42em;font-size:clamp(.8rem,2.2vw,1.4rem);color:#9fb4b6}

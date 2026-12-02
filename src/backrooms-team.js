@@ -19,6 +19,7 @@ export function createBackroomsTeam(scene,localId){
  function lieDown(a,p,dt){
   const goal=p.downed?1:0,from=a.down??0,rate=goal>from?11:3.2,next=from+(goal-from)*(1-Math.exp(-rate*Math.max(0,dt)));a.down=Math.abs(goal-next)<.003?goal:next;
   if(p.downed&&p.downedBy)a.by=p.downedBy;
+  if(a.custom&&a.lieDown){const e=a.down<.003?0:a.down*a.down*(3-2*a.down),kind=(a.by??p.downedBy)==='Bacteria'?'side':'back';a.root.rotation.order='YXZ';a.root.rotation.x=0;a.root.rotation.z=0;a.root.scale.y=1;if(e>0)a.root.position.y+=a.lieDown(kind,e);return;}
   const pose=downedPose(a.by??p.downedBy,a.down);a.root.rotation.order='YXZ';a.root.rotation.x=pose.rx;a.root.rotation.z=pose.rz-(p.balance?.angle??0)*.22*(1-a.down);a.root.scale.y=(a.custom||p.downed||a.down>0?1:(p.crouch?.67:1))*pose.sy;a.root.position.y+=pose.dy;
  }
  // A ring on the floor around a downed teammate: it empties as they bleed out, so friends can see how long is left.

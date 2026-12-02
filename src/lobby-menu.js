@@ -1,3 +1,4 @@
+import './monochrome2-countdown-stage.css';
 import {startMenuHallway} from './menu-hallway.js';
 import {createWaitingRoom} from './waiting-room.js';
 import {createReleasePanel} from './monochrome2-release-panel.js';
@@ -108,7 +109,11 @@ export function createLobbyMenu({onHalloweenTest=()=>{},showHalloweenTest=false,
 
   const rightPanel = element('div', 'lobby-right-stack');
   releasePanel?.dispose();
-  releasePanel = createReleasePanel({canOpen:()=>screen==='mode'&&!waiting&&!disposed});
+  releasePanel = createReleasePanel({
+   canOpen:()=>screen==='mode'&&!waiting&&!disposed,
+   // Start the preloaded supply run in this page; dispose the Monochrome 1 home only once it is ready.
+   open:()=>{import('./monochrome-front.js').then(({openMonochrome2InPlace})=>openMonochrome2InPlace({closeHome:()=>dispose()})).catch(()=>location.assign('/'));}
+  });
   const comingSoon = releasePanel.node;
   rightPanel.append(options, comingSoon);
   if(showHalloweenTest){const tests=button('Test Halloween Gameplay','halloween-test-entry',onHalloweenTest);tests.classList.add('halloween-test-entry');rightPanel.append(tests);}

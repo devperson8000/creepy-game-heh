@@ -27,11 +27,12 @@
     "test:browser:coop-drawers": "node scripts/check-coop-drawers-browser.mjs",
     "test:browser:microphone": "node scripts/check-microphone-browser.mjs",
     "test:browser:coop-microphone": "node scripts/check-coop-microphone-browser.mjs",
-    "test:browser:countdown": "node scripts/check-countdown-animation-browser.mjs"
+    "test:browser:countdown": "node scripts/check-countdown-animation-browser.mjs",
+    "build:launch": "VITE_CLEAN_LAUNCH=1 vite build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
-    "three": "0.180.0"
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "playwright": "^1.64.1",

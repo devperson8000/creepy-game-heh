@@ -13,10 +13,12 @@ export const REHEARSAL_SEEN_KEY='monochrome2.rehearsal.intro-seen';
 export const REHEARSAL_TTL_MS=45*60*1000;
 export const REHEARSAL_MODES=Object.freeze(['server','outage']);
 
+import {CLEAN_LAUNCH} from './launch-mode.js';
 const local=()=>{try{return globalThis.localStorage??null;}catch{return null;}};
 
 /** The armed rehearsal, or null. An expired one is removed. */
 export function readRehearsal({storage=local(),now=Date.now()}={}){
+ if(CLEAN_LAUNCH)return null;
  try{
   const raw=storage?.getItem(REHEARSAL_KEY);if(!raw)return null;
   const value=JSON.parse(raw);

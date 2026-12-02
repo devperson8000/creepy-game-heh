@@ -1,6 +1,9 @@
 import {monochrome2Release} from './monochrome2-release.js';
 import {readReleaseClock} from './monochrome2-clock.js';
-import {createCountdown,createAutoOpenGuard,describeClock,partsText,spokenTime,formatLocalRelease} from './monochrome2-countdown.js';
+import {createCountdown,createAutoOpenGuard,describeClock,describeStage,partsText,spokenTime,formatLocalRelease} from './monochrome2-countdown.js';
+import {getCountdownStage} from './monochrome2-countdown-stage.js';
+import {unlockMonochrome2Audio,userHasInteracted} from './monochrome2-audio-unlock.js';
+import {getSupplyRun} from './monochrome2-supply-run.js';
 import {createWarmer,shouldWarm} from './monochrome2-warm.js';
 
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
@@ -11,7 +14,7 @@ const UNITS=[['days','DAYS'],['hours','HOURS'],['minutes','MIN'],['seconds','SEC
  * Monochrome 2 by itself (the cinematic, then the edit); anywhere else, or in a co-op waiting room, it shows a
  * Play button instead so nobody is pulled out of something they are doing.
  */
-export function createReleasePanel({canOpen=()=>true,isHome=()=>location.pathname==='/',open=()=>location.assign('/'),release=monochrome2Release,guard=createAutoOpenGuard(),now=Date.now,timers={},warmer=createWarmer({importers:[()=>import('./monochrome2-intro.js'),()=>import('./monochrome2-play.js')]})}={}){
+export function createReleasePanel({canOpen=()=>true,isHome=()=>location.pathname==='/',open=()=>location.assign('/'),release=monochrome2Release,guard=createAutoOpenGuard(),now=Date.now,timers={},stage=getCountdownStage({onUnlock:()=>unlockMonochrome2Audio(),onHidden:()=>{getSupplyRun().release();}}),prepare=()=>{getSupplyRun().prepare().catch(error=>console.warn('The supply run could not be prepared:',error));},interacted=userHasInteracted,warmer=createWarmer({importers:[()=>import('./monochrome2-intro.js'),()=>import('./monochrome2-play.js')]})}={}){
  const node=el('aside','lobby-coming-soon');node.setAttribute('aria-label','Upcoming Monochrome update');
  const meta=el('div','lobby-coming-soon-meta'),kicker=el('span','lobby-coming-soon-kicker');
  const bars=el('span','lobby-coming-soon-signal');bars.setAttribute('aria-hidden','true');for(let i=0;i<3;i++)bars.append(el('i'));
@@ -31,7 +34,7 @@ export function createReleasePanel({canOpen=()=>true,isHome=()=>location.pathnam
 
  const read=()=>readReleaseClock({sample:()=>release.sample(),now:now()});
  const willOpen=()=>isHome()&&canOpen()&&guard.allow();
- let lastMinute='',lastLocal=null,disposed=false,waitingForVisible=false;
+ let lastMinute='',lastLocal=null,disposed=false,waitingForVisible=false,stagePrepared=false;
  function draw(clock){
   const view=describeClock(clock,{auto:willOpen()});
   node.dataset.state=view.state;kicker.textContent=view.kicker;title.textContent=view.title;copy.textContent=view.copy;
@@ -52,9 +55,16 @@ export function createReleasePanel({canOpen=()=>true,isHome=()=>location.pathnam
   if(document.visibilityState!=='visible'){waitingForVisible=true;return;}   // a hidden tab opens when its player comes back
   guard.record();open();
  }
+ // The last minute takes over the whole screen, but only where this page will open Monochrome 2 by itself.
+ function drawStage(clock){
+  const view=willOpen()?describeStage(clock,{soundReady:interacted()}):null;
+  // The first time the stage shows, start loading the supply run and hold it, so it can begin the instant the time is up.
+  if(view&&!stagePrepared){stagePrepared=true;prepare();}
+  if(view)stage.show(view);else stage.hide();
+ }
  const countdown=createCountdown({
-  read,...timers,
-  onTick:clock=>{draw(clock);if(shouldWarm(clock)&&!warmer.started)void warmer.warm();},
+  read,jitterMs:0,...timers,   // opening in place needs no spreading: nothing is fetched at zero
+  onTick:clock=>{draw(clock);drawStage(clock);if(shouldWarm(clock)&&!warmer.started)void warmer.warm();},
   onOpen:navigate
  });
  const onVisible=()=>{
@@ -64,5 +74,5 @@ export function createReleasePanel({canOpen=()=>true,isHome=()=>location.pathnam
  const off=release.subscribe(()=>countdown.poke());
  document.addEventListener('visibilitychange',onVisible);
  draw(read());countdown.start();void release.start();
- return {node,dispose(){disposed=true;countdown.stop();off();document.removeEventListener('visibilitychange',onVisible);}};
+ return {node,dispose(){disposed=true;countdown.stop();off();document.removeEventListener('visibilitychange',onVisible);stage.hide();}};
 }

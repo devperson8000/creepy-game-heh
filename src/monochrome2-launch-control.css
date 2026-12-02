@@ -40,3 +40,11 @@ body.m2-launch-open #scene,body.m2-launch-open>.grain,body.m2-launch-open>.vigne
 .lc-foot{margin:44px auto 24px;color:#69796d;font:10px ui-monospace,monospace;letter-spacing:.1em}
 .lc-foot a{color:#a9b69b}
 @media(max-width:640px){.lc-result{grid-template-columns:20px 1fr}.lc-group{display:none}.lc-detail{grid-column:2}}
+
+.lc-flow{counter-reset:flow;list-style:none;margin:14px 0;padding:0;display:grid;gap:8px;}
+.lc-flow li{counter-increment:flow;position:relative;padding:11px 14px 11px 48px;border:1px solid #9daa8730;background:#0b100cd9;color:#c9d1c0;font-size:12px;}
+.lc-flow li::before{content:counter(flow,decimal-leading-zero);position:absolute;left:14px;top:11px;color:#b9c9a7;font:11px ui-monospace,monospace;letter-spacing:.08em;}
+.lc-gaps{margin-top:16px;padding:14px 16px;border:1px solid #d9b85866;background:#1b160bd9;color:#ead59b;font-size:12px;}
+.lc-gaps strong{font:700 10px/1.5 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;}
+.lc-gaps ul{margin:8px 0 0;padding-left:18px;color:#d2c49c;}
+.lc-gaps li{margin:5px 0;}

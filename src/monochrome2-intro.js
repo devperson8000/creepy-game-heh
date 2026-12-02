@@ -1,13 +1,21 @@
+import {userHasInteracted} from './monochrome2-audio-unlock.js';
+import {createSpeechDirector} from './monochrome2-speech.js';
 import * as THREE from 'three';
 import { createSeamlessLoopBuffer } from './seamless-audio-loop.js';
 import {loadPlayerAvatarAsset,createPlayerAvatar} from './player-avatar.js';
 import {createBackroomsWorld} from './backrooms-world.js';
 import {createCreature,applyRunning} from './creature.js';
 import {MONOCHROME2_SHELVES} from './monochrome2-collision.js';
-import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2DialogueDuration,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING} from './monochrome2-intro-timeline.js';
+import {MONOCHROME2_DIALOGUE,MONOCHROME2_DURATION,sampleMonochrome2,sampleMonochrome2Actors,monochrome2CrackVisibility,monochrome2FootPlantOffset,monochrome2NoclipCueGain,monochrome2ShopDoorOpen,monochrome2BackroomsBackgroundFlash,MONOCHROME2_STAIR_OPENING} from './monochrome2-intro-timeline.js';
 import './monochrome2-intro.css';
 
-function createMonochrome2Runtime({embedded=false,renderer:providedRenderer=null}={}){
+/**
+ * Options (all off by default, so the preview film and the secret-room TV film are unchanged):
+ *  supplyRun  the launch version: no replay button, and the film announces when it ends (onFinish)
+ *  hold       load everything and wait: nothing is visible or running until begin() (used during the last minute)
+ *  autoplay   start by itself once loaded, when the browser lets sound play; otherwise show the Play card
+ */
+function createMonochrome2Runtime({embedded=false,renderer:providedRenderer=null,supplyRun=false,hold=false,autoplay=false}={}){
 const root=document.querySelector('#scene');
 if(!root)throw new Error('MONOCHROME 2 intro requires #scene');
 if(!embedded){document.title='MONOCHROME 2 — In the Backrooms';document.body.classList.add('monochrome2-intro');root.setAttribute('aria-label','MONOCHROME 2: Into the Backrooms cinematic');}
@@ -24,6 +32,9 @@ ui.innerHTML=
 if(!embedded)document.body.append(ui);else ui.style.display='none';
 const startButton=ui.querySelector('.m2-play');
 const replayButton=ui.querySelector('.m2-replay');
+if(supplyRun&&!embedded){replayButton.hidden=true;replayButton.style.display='none';}
+if(hold&&!embedded)ui.style.visibility='hidden';
+const finishListeners=new Set();let finishFired=false,modelsReady=false,removeSoundWatch=null;
 const soundButton=ui.querySelector('.m2-sound');
 const startPanel=ui.querySelector('.m2-start');
 const titlePanel=ui.querySelector('.m2-title');
@@ -74,8 +85,7 @@ const geometries=new Set(),materials=new Set(),textures=new Set(),actors=[];
 let disposed=false,started=false,startAt=0,lastFrame=0,lastCaption='',muted=false,audio=null;
 let previousPoseTime=null,previousActorPositions=[null,null,null],walkAnimationTimes=[0,0,0],leadTravelDistance=0,nextFootstepDistance=.72;
 const leadHeadPoint=new THREE.Vector3();
-let voiceChoices=new Map(),activeSpeechCue=null,narrationEpoch=0;
-const dialogueSchedule=new Map();let dialogueScheduleCursor=0;
+let activeSpeechCue=null;
 const shotSounds=new Set();
 
 function mat(options){const value=new THREE.MeshStandardMaterial({roughness:.88,...options});materials.add(value);return value;}
@@ -335,7 +345,7 @@ function captureBackroomsBackground(){
 captureBackroomsBackground();
 function createSoundscape(){
  const C=window.AudioContext||window.webkitAudioContext;
- if(!C)return {start(){},setMuted(){},footstep(){},fx(){},startLoop(){},setLoopGain(){},stopLoop(){},dispose(){}};
+ if(!C)return {start(){},setMuted(){},footstep(){},fx(){},startLoop(){},setLoopGain(){},stopLoop(){},state(){return 'unavailable';},dispose(){}};
  const context=new C(),master=context.createGain();master.gain.value=.22;master.connect(context.destination);
  const loopBus=context.createGain();loopBus.gain.value=0;loopBus.connect(master);
  const active=new Set();let loopBuffer=null,loopSource=null,loopRequested=false,loopTargetGain=0,disposed=false;
@@ -390,7 +400,7 @@ function createSoundscape(){
   for(const node of active){try{node.stop();}catch{}}
   void context.close().catch(()=>{});
  }
- return {start,setMuted,footstep,fx,startLoop,setLoopGain,stopLoop,dispose};
+ return {start,setMuted,footstep,fx,startLoop,setLoopGain,stopLoop,state:()=>context.state,suspend:()=>{try{void context.suspend();}catch{}},dispose};
 }
 
 function lerp(a,b,t){return a+(b-a)*THREE.MathUtils.clamp(t,0,1);}
@@ -459,126 +469,15 @@ function clearSubtitle(cue){
  activeSpeechCue=null;subtitle.classList.remove('visible');
  if(embedded&&subtitlePlane)subtitlePlane.visible=false;
 }
-function refreshVoices(){
- const all=window.speechSynthesis?.getVoices?.()??[];
- const english=all.filter(voice=>/^en[-_]/i.test(voice.lang));
- if(!english.length)return;
- const profiles=[
-  ['lead',[/daniel|oliver|arthur|fred|aaron|tom|george|david|james|google.*male|microsoft.*mark/i]],
-  ['friend1',[/karen|moira|samantha|tessa|fiona|victoria|serena|ava|zoe|susan|google.*female|microsoft.*zira/i]],
-  ['friend2',[/eddy|lee|rishi|matthew|liam|ryan|google.*male|microsoft.*guy/i]]
- ];
- const used=new Set(),next=new Map();
- const score=(voice,patterns)=>{
-  const name=voice.name.toLowerCase(),lang=voice.lang.toLowerCase();
-  let value=/en[-_]au/.test(lang)?34:/en[-_]gb/.test(lang)?27:/en[-_]us/.test(lang)?22:10;
-  if(/natural|neural|premium|enhanced|studio|online/i.test(name))value+=42;
-  if(!voice.localService)value+=5;
-  if(/compact|robot|novelty|whisper/i.test(name))value-=24;
-  if(patterns.some(pattern=>pattern.test(name)))value+=31;
-  if(used.has(voice.name))value-=50;
-  return value;
- };
- for(const [speaker,patterns] of profiles){
-  const voice=english.slice().sort((a,b)=>score(b,patterns)-score(a,patterns))[0];
-  if(voice){used.add(voice.name);next.set(speaker,voice);}
- }
- voiceChoices=next;
-}
-window.speechSynthesis?.getVoices?.();
-if('speechSynthesis'in window){window.speechSynthesis.addEventListener?.('voiceschanged',refreshVoices);refreshVoices();}
-let speechPrimed=false;
-function unlockSpeech(){
- const synth=window.speechSynthesis;
- if(!synth||!('SpeechSynthesisUtterance'in window))return false;
- try{
-  synth.resume?.();
-  if(!speechPrimed){
-   // Prime speech from an actual key/pointer gesture in the TV room. Zero
-   // volume keeps the unlock utterance silent while enabling later dialogue.
-   const primer=new SpeechSynthesisUtterance(' ');
-   primer.lang='en-AU';primer.volume=0;primer.rate=10;
-   synth.speak(primer);
-   speechPrimed=true;
-  }
-  return true;
- }catch(error){
-  console.warn('MONOCHROME 2 voice playback could not be unlocked:',error);
-  return false;
- }
-}
-function say(cue,windowState){
- const synth=window.speechSynthesis;
- if(muted||!synth||!('SpeechSynthesisUtterance'in window)){
-  windowState.failed=true;
-  return;
- }
- // Epoch changes only when the whole film is reset or muted. It must not
- // invalidate or cancel an earlier line when the next character is queued.
- const epoch=narrationEpoch;
- const utterance=new SpeechSynthesisUtterance(cue.text),voice=voiceChoices.get(cue.voice);
- if(voice)utterance.voice=voice;
- utterance.lang=voice?.lang??'en-AU';
- utterance.rate=THREE.MathUtils.clamp(cue.rate??.97,.92,1.06);
- utterance.pitch=THREE.MathUtils.clamp(cue.pitch??1,.96,1.04);
- utterance.volume=1;
- utterance.onstart=()=>{
-  if(epoch!==narrationEpoch)return;
-  windowState.started=true;
-  // The browser starts queued utterances in order. Show each caption on the
-  // real utterance start, even when a delayed queue outlives its estimate.
-  showSubtitle(cue);
- };
- utterance.onend=()=>{
-  if(epoch!==narrationEpoch)return;
-  windowState.ended=true;
-  clearSubtitle(cue);
- };
- utterance.onerror=event=>{
-  if(epoch!==narrationEpoch)return;
-  windowState.failed=true;
-  windowState.started=false;
-  console.warn('MONOCHROME 2 dialogue speech failed; retaining its full caption:',event?.error??'speech error');
- };
- try{
-  // Queue the next sentence; do not cancel the sentence already being spoken.
-  synth.resume?.();
-  synth.speak(utterance);
- }catch(error){
-  windowState.failed=true;
-  console.warn('MONOCHROME 2 dialogue could not be queued:',error);
- }
-}
-function updateNarration(time){
- for(const cue of MONOCHROME2_DIALOGUE){
-  const key='voice:'+cue.id;
-  if(time>=cue.at&&!shotSounds.has(key)){
-   shotSounds.add(key);
-   const start=Math.max(cue.at,dialogueScheduleCursor);
-   const end=start+monochrome2DialogueDuration(cue);
-   const windowState={cue,start,end,started:false,ended:false,failed:false};
-   dialogueSchedule.set(cue.id,windowState);
-   dialogueScheduleCursor=end;
-   say(cue,windowState);
-  }
- }
- // Speech events take priority; this time-based fallback supports embedded
- // browsers that suppress SpeechSynthesis start/end notifications.
- const current=activeSpeechCue?dialogueSchedule.get(activeSpeechCue.id):null;
- if(current?.started&&!current.ended&&!current.failed)return;
- const fallback=[...dialogueSchedule.values()].find(state=>
-  time>=state.start&&time<state.end&&!state.started&&!state.ended
- );
- if(fallback){
-  showSubtitle(fallback.cue);
- }else if(activeSpeechCue&&current&&!current.ended&&time>=current.end){
-  clearSubtitle(activeSpeechCue);
- }
-}
+// Dialogue: the spoken lines and their captions are driven together by the speech director (monochrome2-speech.js),
+// so the caption is on screen exactly while its voice is speaking, one line at a time, in order.
+const speech=createSpeechDirector({cues:MONOCHROME2_DIALOGUE,onShow:showSubtitle,onHide:clearSubtitle,isVisible:()=>!document.hidden});
+void speech.prepare();
+function unlockSpeech(){return speech.unlock();}
+function updateNarration(time){speech.update(time);}
 function showTitle(){titlePanel.classList.remove('hidden');titlePanel.classList.add('visible');}
 function reset(){
- narrationEpoch++;if(window.speechSynthesis)window.speechSynthesis.cancel();
- dialogueSchedule.clear();dialogueScheduleCursor=0;activeSpeechCue=null;
+ finishFired=false;speech.reset();activeSpeechCue=null;
  shotSounds.clear();lastCaption='';subtitle.classList.remove('visible');if(embedded&&subtitlePlane)subtitlePlane.visible=false;
  titlePanel.classList.remove('visible');titlePanel.classList.add('hidden');startPanel.classList.add('hidden');
  previousPoseTime=null;previousActorPositions=[null,null,null];walkAnimationTimes=[0,0,0];leadTravelDistance=0;nextFootstepDistance=.72;
@@ -673,6 +572,7 @@ function update(t){
   }else titlePlane.visible=false;
  }
  if(t>=68.5)showTitle();
+ if(!embedded&&t>=MONOCHROME2_DURATION&&!finishFired){finishFired=true;for(const listener of [...finishListeners]){try{listener();}catch(error){console.error(error);}}}
  renderer.render(scene,camera);
 }
 function animate(now){
@@ -690,7 +590,9 @@ function cleanup(){
  if(disposed)return;disposed=true;
  if(!embedded){renderer.setAnimationLoop(null);window.removeEventListener('resize',resize);}
  window.removeEventListener('pagehide',cleanup);
- if(window.speechSynthesis)window.speechSynthesis.cancel();
+ removeSoundWatch?.();
+ document.removeEventListener('visibilitychange',onVisibility);
+ speech.dispose();
  audio?.dispose();actors.forEach(actor=>actor.dispose());backroomsBackgroundTarget.dispose();backroomsBackgroundScene.clear();levelZero.dispose();
  geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose());
  textures.forEach(texture=>texture.dispose());overlayResources.forEach(resource=>resource.dispose());
@@ -706,7 +608,7 @@ startButton.addEventListener('click',()=>{if(!started){unlockSpeech();reset();st
 replayButton.addEventListener('click',()=>reset());
 soundButton.addEventListener('click',()=>{
  muted=!muted;soundButton.textContent=muted?'SOUND OFF':'SOUND ON';soundButton.setAttribute('aria-pressed',String(muted));
- audio?.setMuted(muted);if(muted&&window.speechSynthesis){narrationEpoch++;window.speechSynthesis.cancel();activeSpeechCue=null;subtitle.classList.remove('visible');}
+ audio?.setMuted(muted);speech.setMuted(muted);   // muting silences the voice; the captions stay, so the dialogue can still be read
 });
 const ready=loadPlayerAvatarAsset().then(asset=>{
  if(disposed)return;
@@ -716,7 +618,13 @@ const ready=loadPlayerAvatarAsset().then(asset=>{
   createPlayerAvatar(asset,{id:'monochrome2-jamie',name:'JAMIE',slot:2})
  );
  actors.forEach(actor=>scene.add(actor.root));
+ modelsReady=true;
  startButton.disabled=false;startButton.textContent='PLAY CINEMATIC';
+ if(hold&&!embedded){
+  // Compile shaders and draw one frame now, so beginning later costs nothing; then stop drawing until begin().
+  startPanel.classList.add('hidden');
+  try{renderer.compile?.(scene,camera);renderer.render(scene,camera);}catch(error){console.warn('MONOCHROME 2 warm-up render failed:',error);}
+ }else if(autoplay&&!embedded&&!started&&soundAllowed())begin();
 }).catch(error=>{
  if(embedded)throw error;
  console.error('MONOCHROME 2 survivor models could not load:',error);
@@ -724,7 +632,7 @@ const ready=loadPlayerAvatarAsset().then(asset=>{
  subtitleSpeaker.textContent='SYSTEM';subtitleText.textContent='The survivor model could not be loaded. Please reload the page.';subtitle.classList.add('visible');
 });
 void ready;
-if(!embedded)renderer.setAnimationLoop(animate);
+if(!embedded&&!hold)renderer.setAnimationLoop(animate);
 function renderEmbedded(time){
  if(!embedded||disposed||!embeddedTarget||!started)return;
  const previousTarget=renderer.getRenderTarget();
@@ -743,15 +651,43 @@ function renderEmbedded(time){
   renderer.setScissorTest(previousScissorTest);renderer.autoClear=previousAutoClear;
  }
 }
+/** True when the browser will let the cinematic's sound and speech start without another click. */
+function soundAllowed(){return userHasInteracted()||audio?.state?.()==='running';}
+/** Starts the film now. Safe to call more than once. Returns true if it started. */
+function begin(){
+ if(disposed||started||embedded||!modelsReady)return false;
+ ui.style.visibility='';startPanel.classList.add('hidden');
+ const canPlaySound=soundAllowed();   // asked before reset(), which asks the browser to resume the audio engine
+ unlockSpeech();reset();
+ if(hold)renderer.setAnimationLoop(animate);
+ if(!canPlaySound&&audio?.state?.()!=='running'){
+  // The page has had no click yet, so sound cannot start. The film still plays; the first click or key brings sound in.
+  soundButton.textContent='CLICK FOR SOUND';
+  const resume=()=>{audio?.start();unlockSpeech();soundButton.textContent=muted?'SOUND OFF':'SOUND ON';removeSoundWatch?.();};
+  removeSoundWatch=()=>{window.removeEventListener('pointerdown',resume,true);window.removeEventListener('keydown',resume,true);removeSoundWatch=null;};
+  window.addEventListener('pointerdown',resume,true);window.addEventListener('keydown',resume,true);
+ }
+ return true;
+}
+/** Calls `listener` once each time the film plays through to its end. Returns an unsubscribe function. */
+function onFinish(listener){finishListeners.add(listener);return()=>finishListeners.delete(listener);}
+/** A hidden tab freezes the film (clock, sound, voice) and a returning one carries on from the same moment. */
+let hiddenAt=null;
+function onVisibility(){
+ if(embedded||disposed||!started)return;
+ if(document.hidden){hiddenAt=performance.now();audio?.suspend?.();speech.pause();}
+ else if(hiddenAt!==null){startAt+=performance.now()-hiddenAt;hiddenAt=null;audio?.start();audio?.setMuted(muted);speech.resume();}
+}
+if(!embedded)document.addEventListener('visibilitychange',onVisibility);
 function play(){if(disposed)return;reset();}
-function pause(){audio?.setMuted(true);if(window.speechSynthesis)window.speechSynthesis.pause();}
-function resume(){audio?.start();audio?.setMuted(muted);if(window.speechSynthesis)window.speechSynthesis.resume();}
+function pause(){audio?.setMuted(true);speech.pause();}
+function resume(){audio?.start();audio?.setMuted(muted);speech.resume();}
 function setFilmMuted(value){
  muted=!!value;audio?.setMuted(muted);
- if(muted&&window.speechSynthesis){narrationEpoch++;window.speechSynthesis.cancel();activeSpeechCue=null;subtitle.classList.remove('visible');if(subtitlePlane)subtitlePlane.visible=false;}
+ speech.setMuted(muted);
 }
-return {ready,dispose:cleanup,render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:MONOCHROME2_DURATION};
+return {ready,dispose:cleanup,begin,onFinish,get soundAllowed(){return soundAllowed();},get started(){return started;},render:renderEmbedded,play,pause,resume,unlockVoice:unlockSpeech,setMuted:setFilmMuted,texture:embeddedTarget?.texture??null,duration:MONOCHROME2_DURATION};
 }
 
-export function startMonochrome2Intro(){return createMonochrome2Runtime();}
+export function startMonochrome2Intro(options={}){return createMonochrome2Runtime(options);}
 export function createMonochrome2TvFilm(renderer){return createMonochrome2Runtime({embedded:true,renderer});}

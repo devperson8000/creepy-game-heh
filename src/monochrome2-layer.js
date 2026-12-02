@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createJumpscare,JUMPSCARE_MOUTH_URL,JUMPSCARE_DURATION} from './jumpscare.js';
+import {createBacteriaJumpscare,BACTERIA_SCARE_DURATION} from './monochrome2-bacteria-jumpscare.js';
 import {holdSeconds,TEAM,TELEGRAPH} from './monochrome2-tuning.js';
 import {standing} from './monochrome2-team.js';
 import './monochrome2-game.css';
@@ -24,12 +25,13 @@ export function createMonochrome2Layer({root,reduced=()=>false}){
  hud.innerHTML='<div class="m2-sound" role="meter" aria-label="Noise you are making" aria-valuemin="0" aria-valuemax="4"><span>NOISE</span><i></i><b data-level>QUIET</b></div><div class="m2-downed" hidden><strong></strong><small></small></div><div class="m2-scare-border" hidden></div>';
  root.append(hud);
  const q=s=>hud.querySelector(s),meter=q('.m2-sound'),levelText=q('[data-level]'),downedBox=q('.m2-downed'),border=q('.m2-scare-border');
- let jumpscare=null,hurtLeft=0,wasDown=false,spectate=0,tab=false,disposed=false,mouth=null;
+ let jumpscare=null,bacteriaScare=null,current=null,hurtLeft=0,wasDown=false,spectate=0,tab=false,disposed=false,mouth=null;
  function ensureScare(){
   if(jumpscare)return jumpscare;
   mouth=new T.TextureLoader().load(JUMPSCARE_MOUTH_URL,undefined,undefined,()=>{});
   jumpscare=createJumpscare({mouthTexture:mouth,metallic:true});return jumpscare;
  }
+ function ensureBacteriaScare(){if(!bacteriaScare){bacteriaScare=createBacteriaJumpscare();void bacteriaScare.load();}return bacteriaScare;}
  const onKey=e=>{if(e.code==='Tab'&&!e.repeat&&!disposed){e.preventDefault();tab=true;}};
  document.addEventListener('keydown',onKey);
  function copy(){
@@ -38,6 +40,8 @@ export function createMonochrome2Layer({root,reduced=()=>false}){
   root.querySelector('.br-panel p').innerHTML=MONOCHROME2_COPY.intro;
   root.querySelector('.br-help').innerHTML=MONOCHROME2_COPY.help;
   root.querySelector('.br-rec').nextElementSibling.textContent='UNIDENTIFIED LOCATION / LEVEL 0 / HUNTED';
+  const original=root.querySelector('.br-panel footer a');if(original){original.href='/monochrome1';original.textContent='Monochrome 1';}
+  ensureBacteriaScare();// load its model now so the scare is instant when it happens
  }
  function noiseLevel(player,voice=0){
   if(player.downed)return 0;
@@ -47,29 +51,31 @@ export function createMonochrome2Layer({root,reduced=()=>false}){
  return {
   hud,copy,
   holdSeconds:(target)=>holdSeconds(target.id,target.duration),
-  get scareActive(){return !!jumpscare?.active;},
-  get scareSeconds(){return JUMPSCARE_DURATION;},
+  get scareActive(){return !!current?.active;},
+  get scareSeconds(){return Math.max(JUMPSCARE_DURATION,BACTERIA_SCARE_DURATION);},
   rosterLabel(p){return TEAM_LABEL(p,p.downedFor??0);},
   /** A Bacteria hit: a red flash, not Monochrome's metal jumpscare (the Bacteria's own is designed separately). */
+  /** The Bacteria's own jumpscare (its model lunging at the camera); a red flash only if the model never loaded. */
+  scareBacteria(){const j=ensureBacteriaScare();if(j.active||jumpscare?.active)return;if(!j.ready){this.hurt();return;}current=j;j.resize(innerWidth/Math.max(1,innerHeight));j.start();border.hidden=false;document.body.classList.add('m2-scaring');document.exitPointerLock?.();},
   hurt(){hurtLeft=.8;border.hidden=false;document.exitPointerLock?.();},
-  scare(){const j=ensureScare();if(j.active)return;j.resize(innerWidth/Math.max(1,innerHeight));j.start();border.hidden=false;document.body.classList.add('m2-scaring');document.exitPointerLock?.();},
+  scare(){const j=ensureScare();if(j.active)return;current=j;j.resize(innerWidth/Math.max(1,innerHeight));j.start();border.hidden=false;document.body.classList.add('m2-scaring');document.exitPointerLock?.();},
   /** Call each frame. Returns true when the jumpscare owns the screen. */
   frame({dt,player,voice=0,distance=Infinity,mode='dormant',paused=false}){
    if(disposed)return false;
    // Edge-triggered: your own hit, wherever it was simulated, plays the scare once.
-   if(player.downed&&!wasDown){if(player.downedBy==='Bacteria')this.hurt();else this.scare();}wasDown=!!player.downed;
+   if(player.downed&&!wasDown){if(player.downedBy==='Bacteria')this.scareBacteria();else this.scare();}wasDown=!!player.downed;
    const level=noiseLevel(player,voice);meter.setAttribute('aria-valuenow',String(level));meter.dataset.level=String(level);levelText.textContent=['QUIET','SNEAKING','WALKING','RUNNING','LOUD'][level];
    const danger=paused||!Number.isFinite(distance)?0:Math.max(0,Math.min(1,(TELEGRAPH.range*.55-distance)/(TELEGRAPH.range*.55)))*(mode==='chase'||mode==='attack'?1:.55);
    root.style.setProperty('--m2-danger',danger.toFixed(3));
-   if(jumpscare?.active){
-    if(!paused)jumpscare.update(dt);
-    border.style.opacity=String(jumpscare.borderOpacity);border.style.setProperty('--scare-impact',String(jumpscare.impactOpacity));
-    if(!jumpscare.active){border.hidden=true;document.body.classList.remove('m2-scaring');}
+   if(current?.active){
+    if(!paused)current.update(dt);
+    border.style.opacity=String(current.borderOpacity);border.style.setProperty('--scare-impact',String(current.impactOpacity));
+    if(!current.active){border.hidden=true;document.body.classList.remove('m2-scaring');}
    }
-   if(!jumpscare?.active&&hurtLeft>0){hurtLeft=Math.max(0,hurtLeft-(paused?0:dt));border.style.opacity=String(Math.min(1,hurtLeft/.8)*.9);border.style.setProperty('--scare-impact','0');if(!hurtLeft)border.hidden=true;}
-   return !!jumpscare?.active;
+   if(!current?.active&&hurtLeft>0){hurtLeft=Math.max(0,hurtLeft-(paused?0:dt));border.style.opacity=String(Math.min(1,hurtLeft/.8)*.9);border.style.setProperty('--scare-impact','0');if(!hurtLeft)border.hidden=true;}
+   return !!current?.active;
   },
-  renderScare(renderer){jumpscare?.render(renderer);},
+  renderScare(renderer){current?.render(renderer);},
   /** Downed players lie on the floor; lost players watch a teammate. Returns true if it set the camera. */
   adjustCamera(camera,player,players=[]){
    const lost=!!player.lost;downedBox.hidden=!player.downed;
@@ -88,6 +94,6 @@ export function createMonochrome2Layer({root,reduced=()=>false}){
    q('.m2-downed small').textContent=lost?'Nobody can reach you now.':'Stay down. A teammate can revive you ('+Math.max(0,Math.ceil(TEAM.bleedOutSeconds-(player.downedFor??0)))+'s)';
    return false;
   },
-  dispose(){disposed=true;document.removeEventListener('keydown',onKey);jumpscare?.dispose();mouth?.dispose();document.body.classList.remove('m2-scaring');hud.remove();}
+  dispose(){disposed=true;document.removeEventListener('keydown',onKey);jumpscare?.dispose();bacteriaScare?.dispose();mouth?.dispose();document.body.classList.remove('m2-scaring');hud.remove();}
  };
 }

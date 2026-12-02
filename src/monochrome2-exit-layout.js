@@ -117,7 +117,16 @@ export function crawlSequence(t,from){
  // Both hands on the floor ahead while crawling, taking turns.
  const fwd={x:-Math.sin(p.yaw),z:-Math.cos(p.yaw)},side={x:Math.cos(p.yaw),z:-Math.sin(p.yaw)};
  const hand=(sign,lift)=>({x:p.x+fwd.x*.46+side.x*.17*sign,y:p.y-.58+lift*.08,z:p.z+fwd.z*.46+side.z*.17*sign});
- return {camera:p,fade,hands:crawling>0?{left:hand(-1,Math.max(0,swing)),right:hand(1,Math.max(0,-swing))}:null,done:t>=S.seconds};
+ // The whole body for the real suit: head at the camera, the floor rising from the passage onto the shaft's floor,
+ // hands and knees taking turns. Hands are placed from the head so the arms always reach what they touch.
+ const floor=EXIT.vent.y0*smooth((p.x-CRAWL_STAGE.x)/(EXIT.vent.wallX-CRAWL_STAGE.x+.2));
+ const ph=t*5.2,swing2=Math.sin(ph),reach=.34,stride=.13;
+ const handAt=(sign,s2)=>({x:p.x+fwd.x*(reach+stride*s2)-side.x*.2*sign,y:floor+.025+Math.max(0,-s2>0?0:0)+Math.max(0,Math.cos(ph*(sign>0?1:1)+(sign>0?0:Math.PI)))*.0,z:p.z+fwd.z*(reach+stride*s2)-side.z*.2*sign});
+ // `sign` = +1 for the suit's left: left = -side.
+ const L=handAt(1,swing2),R=handAt(-1,-swing2);
+ L.y=floor+.025+Math.max(0,Math.cos(ph))*.09*crawling;R.y=floor+.025+Math.max(0,-Math.cos(ph))*.09*crawling;
+ const body={head:{x:p.x-fwd.x*.1,y:p.y-.05,z:p.z-fwd.z*.1},forward:{x:fwd.x,y:0,z:fwd.z},floor,hands:{left:L,right:R},kneeLift:{left:Math.max(0,Math.cos(ph+1.2))*crawling,right:Math.max(0,-Math.cos(ph+1.2))*crawling},weight:smooth(t/.6)};
+ return {camera:p,fade,body,hands:crawling>0?{left:hand(-1,Math.max(0,swing)),right:hand(1,Math.max(0,-swing))}:null,done:t>=S.seconds};
 }
 /** Solid boxes the crawl camera must never enter, as [x0,x1,y0,y1,z0,z1]. */
 export function exitSolids(){

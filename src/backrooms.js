@@ -21,12 +21,14 @@ import {createMonochrome2Encounter} from './monochrome2-encounter.js';
 import {createMonochrome2Actor} from './monochrome2-actor.js';
 import {createBacteriaActor} from './monochrome2-bacteria-actor.js';
 import {createMonochrome2Audio} from './monochrome2-audio.js';
+import {createBacteriaAudio} from './monochrome2-bacteria-audio.js';
 import {createMonochrome2Layer,MONOCHROME2_COPY} from './monochrome2-layer.js';
 import {MONOCHROME2_VARIANT} from './monochrome2-team.js';
+import {CLEAN_LAUNCH} from './launch-mode.js';
 import './backrooms.css';
 
 export function startBackrooms(container,{client=null,session=null,variant=null,rigTest=false}={}){
- const m2=variant===MONOCHROME2_VARIANT,rigTestEnabled=m2&&rigTest&&!client&&!session;let voiceSeq=0;
+ const m2=variant===MONOCHROME2_VARIANT,rigTestEnabled=!CLEAN_LAUNCH&&m2&&rigTest&&!client&&!session;let voiceSeq=0;
  document.title=m2?'MONOCHROME 2 — Level 0':'The Backrooms — Level 0';container.setAttribute('aria-label',m2?'Monochrome 2: hunted in Level 0':'Explore Backrooms Level 0');
  const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.domElement.tabIndex=0;container.append(renderer.domElement);
@@ -43,7 +45,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
  const survivor=createBackroomsPlayer(world.scene,{url:BACKROOMS_PLAYER_MODEL,onError:()=>{el('.br-toast').textContent='The hazmat suit could not load. Reload to try again.';}});
  const beam=new T.SpotLight(0xffedbd,28,24,.42,.65,1.5),beamTarget=new T.Object3D();world.scene.add(beam,beamTarget);
  // Vent cutscenes (button, crawl, next-level peek) and the flashlight battery meter.
- const cine=createExitCinematic({camera,scene:world.scene,root,hasTorch:()=>round.hasTorch});
+ const cine=createExitCinematic({camera,scene:world.scene,root,hasTorch:()=>round.hasTorch,survivor});
  const batteryEl=document.createElement('div');batteryEl.className='br-battery';batteryEl.hidden=true;batteryEl.setAttribute('role','meter');batteryEl.setAttribute('aria-label','Flashlight battery');batteryEl.innerHTML='<i></i><span>BATTERY</span>';root.append(batteryEl);
  function spawnRigTestPlayer(){
   if(!rigTestEnabled||testPlayer)return;
@@ -144,7 +146,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
   beam.target=beamTarget;
  el('[data-action="view"]').hidden=survivor.pending;el('[data-action="torch"]').setAttribute('aria-pressed',String(torchOn));
  if(classic){el('[data-action="distract"]').hidden=true;el('.br-help').innerHTML='WASD MOVE · SHIFT RUN · F INTERACT<br>Q / E BALANCE · CTRL CROUCH · LMB TORCH';}
- const encounter=m2?createMonochrome2Encounter(world,{round:()=>round,actorFactory:createMonochrome2Actor,bacteriaActorFactory:createBacteriaActor,audioFactory:()=>createMonochrome2Audio({onError:error=>console.warn('Monochrome 2 audio',error)}),onNotice:text=>{el('.br-toast').textContent=text;}}):createBackroomsEncounter(world);
+ const encounter=m2?createMonochrome2Encounter(world,{round:()=>round,actorFactory:createMonochrome2Actor,bacteriaActorFactory:createBacteriaActor,bacteriaAudioFactory:()=>createBacteriaAudio({onError:error=>console.warn('Bacteria audio',error)}),audioFactory:()=>createMonochrome2Audio({onError:error=>console.warn('Monochrome 2 audio',error)}),onNotice:text=>{el('.br-toast').textContent=text;}}):createBackroomsEncounter(world);
  function resetCoopView(){cine.reset();encounter.reset();lastInstalled=0;heardPickups.clear();Object.assign(round,net.view());captured=false;captureElapsed=0;scareLeft=0;wonShown=false;hold=0;latched=false;root.classList.remove('br-captured','br-ambush');root.style.setProperty('--capture','0');el('[data-action="start"]').disabled=false;setPause(false);}
  const net=client&&session?createBackroomsCoop({client,session:{...session,classic:true,...(m2?{variant:MONOCHROME2_VARIANT}:{})},world,onNotice:text=>{el('.br-toast').textContent=text;},onMove:(d,s,p)=>encounter.movement(d,s,p),onReset:resetCoopView,onInteract:(p,id)=>encounter.interaction?.(p,id),onDistract:(p,t)=>encounter.distract(p,p.yaw,t)}):null;
  const team=net?createBackroomsTeam(world.scene,client.id):null;
@@ -214,6 +216,7 @@ export function startBackrooms(container,{client=null,session=null,variant=null,
    survivor.update(primaryPlayer,paused?0:dt,{yaw:mainYaw,pitch:mainPitch,thirdPerson:rigTestActive||thirdPerson});
    testSurvivor?.update(testPlayer,paused?0:dt,{yaw:testYaw,pitch:testPitch,thirdPerson:true});
   }else survivor.update(player,paused?0:dt,{yaw,pitch,thirdPerson});
+  cine.applyBody();
   const cameraThirdPerson=!cine.active&&((rigTestEnabled&&rigTestActive)||thirdPerson),cameraActor=(rigTestEnabled&&rigTestActive)?testSurvivor:survivor;
   if(cameraThirdPerson&&cameraActor?.model){let d=.3;for(let k=.3;k<=3;k+=.1){if(!canMoveRound(round,player.x+Math.sin(yaw)*k,player.z+Math.cos(yaw)*k,world.canMove,player))break;d=k;}camera.position.set(player.x+Math.sin(yaw)*d,player.y+1.95-pitch*.6,player.z+Math.cos(yaw)*d);camera.lookAt(player.x,player.y+1.4,player.z);}
   if(!net&&!paused&&!captured&&!cine.active)drainBattery(player,torchOn&&round.hasTorch,dt);

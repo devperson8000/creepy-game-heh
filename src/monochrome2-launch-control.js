@@ -61,6 +61,39 @@ export function startLaunchControl({fetcher=globalThis.fetch?.bind(globalThis)}=
    const {path}=applyScenario(s,{seconds});location.assign(path);
   }})));
 
+ /* protected developer shortcuts: each one uses the real player routes and only changes this browser's rehearsal state */
+ const secondsNow=()=>Math.min(3600,Math.max(0,Number(secondsInput.value)||0));
+ const startDevScenario=(open,seen,path='/')=>{
+  const {path:target}=applyScenario({mode:'server',open,seen,path},{seconds:secondsNow()});
+  location.assign(target);
+ };
+ const devCards=[
+  h('article',{class:'lc-card'},h('h3',{text:'Full first-time player journey'}),h('p',{class:'lc-sub',text:'Runs the real homepage countdown, fullscreen final minute, automatic intro and the normal handoff.'}),h('button',{type:'button',class:'lc-go',text:'START FULL REHEARSAL ↗',onclick:()=>startDevScenario('input','clear','/')})),
+  h('article',{class:'lc-card'},h('h3',{text:'Start release intro immediately'}),h('p',{class:'lc-sub',text:'Skips the wait but keeps the first-time visitor state, so you can test the supply-run film and dialogue.'}),h('button',{type:'button',class:'lc-go',text:'OPEN INTRO NOW ↗',onclick:()=>startDevScenario(0,'clear','/')})),
+  h('article',{class:'lc-card'},h('h3',{text:'Jump straight into Monochrome 2 gameplay'}),h('p',{class:'lc-sub',text:'Marks the intro as seen in this browser and enters the actual Level 0 player route.'}),h('button',{type:'button',class:'lc-go',text:'OPEN GAMEPLAY ↗',onclick:()=>startDevScenario(0,'mark','/')})),
+  h('article',{class:'lc-card'},h('h3',{text:'Test player multiplayer entry'}),h('p',{class:'lc-sub',text:'Opens the real gameplay menu. Choose Multiplayer there to test the existing party flow.'}),h('button',{type:'button',class:'lc-go',text:'OPEN MULTIPLAYER MENU ↗',onclick:()=>startDevScenario(0,'mark','/')})),
+  h('article',{class:'lc-card'},h('h3',{text:'Hazmat rig test lab'}),h('p',{class:'lc-sub',text:'Opens the separate protected rig-test page for downed poses and character presentation.'}),h('button',{type:'button',class:'lc-go',text:'OPEN RIG TEST ↗',onclick:()=>location.assign('/testmonochrome2')})),
+  h('article',{class:'lc-card'},h('h3',{text:'Original Monochrome 1'}),h('p',{class:'lc-sub',text:'Confirms the original game route remains separate and unchanged.'}),h('button',{type:'button',class:'lc-go',text:'OPEN MONOCHROME 1 ↗',onclick:()=>location.assign('/monochrome1')}))
+ ];
+ const playerFlow=h('ol',{class:'lc-flow'},
+  h('li',{text:'Homepage: the player sees the Monochrome 1 menu and the Monochrome 2 release countdown.'}),
+  h('li',{text:'At 60 seconds: the fullscreen countdown takes over and counts down to zero.'}),
+  h('li',{text:'At zero: the supply-run cinematic starts automatically in the same page; no Play button or reload.'}),
+  h('li',{text:'During the film: dialogue captions and speech run in sequence. A click may be needed to unlock browser audio.'}),
+  h('li',{text:'Current build: the film reaches its title card and the player selects ENTER LEVEL 0.'}),
+  h('li',{text:'The updated edit video plays full-screen. If autoplay with sound is blocked, the CONTINUE control appears.'}),
+  h('li',{text:'When the edit ends: the actual Monochrome 2 Level 0 game loads.'}),
+  h('li',{text:'The player uses the real single-player or multiplayer game entry and plays the level.'})
+ );
+ const knownGaps=h('div',{class:'lc-gaps'},
+  h('strong',{text:'Still outstanding in these source ZIPs — do not mark launch-ready yet'}),
+  h('ul',{},
+   h('li',{text:'The requested 44.2-second cut at the bottom of the stairs and automatic edit handoff are not implemented; current flow waits for the title card and ENTER LEVEL 0.'}),
+   h('li',{text:'The new dedicated Monochrome 2 basement starting room and multiplayer ready-up gate are not implemented.'}),
+   h('li',{text:'The new standalone Backrooms-themed Monochrome 2 home screen is not implemented; the current Level 0 start/menu remains.'})
+  )
+ );
+
  /* automated checks */
  const results=[],list=h('div',{class:'lc-results'}),summaryLine=h('p',{class:'lc-summary',text:'Not run yet.'});
  const runButton=h('button',{type:'button',class:'lc-run',text:'RUN ALL CHECKS'});
@@ -99,15 +132,20 @@ export function startLaunchControl({fetcher=globalThis.fetch?.bind(globalThis)}=
   h('section',{class:'lc-status'},
    h('div',{class:'lc-tile'},h('p',{class:'lc-label',text:'REAL RELEASE'}),realLine,realSub),
    h('div',{class:'lc-tile'},h('p',{class:'lc-label',text:'REHEARSAL IN THIS BROWSER'}),rehLine,rehSub)),
-  h('section',{},h('h2',{text:'1 · REHEARSE THE LAUNCH'}),
-   h('div',{class:'lc-row'},h('label',{for:'lc-seconds',text:'Opens after (seconds)'}),secondsInput,
+  h('section',{},h('h2',{text:'1 · EXACT PLAYER LAUNCH SEQUENCE'}),
+   h('p',{class:'lc-sub',text:'This is the current player-facing flow in this build, not a mock-up. Use the developer shortcuts below to run the same routes with a simulated release clock.'}),
+   playerFlow,knownGaps),
+  h('section',{},h('h2',{text:'2 · DEVELOPER OPTIONS'}),
+   h('div',{class:'lc-row'},h('label',{for:'lc-seconds',text:'Full rehearsal starts release after (seconds)'}),secondsInput,
     h('button',{type:'button',class:'lc-reset',text:'RESET REHEARSAL',onclick:()=>{resetRehearsal();drawStatus();}})),
-   h('p',{class:'lc-sub',text:'Each scenario opens the real page a player would use. A small REHEARSAL pill (bottom left) shows the pretend clock and lets you exit.'}),
+   h('p',{class:'lc-sub',text:'These controls are available only behind the protected /testlaunch page. Rehearsals affect this browser only; they do not alter the real server release time.'}),
+   h('div',{class:'lc-cards'},devCards),
+   h('h3',{text:'Additional release scenarios'}),
    h('div',{class:'lc-cards'},scenarioCards)),
-  h('section',{},h('h2',{text:'2 · AUTOMATED CHECKS'}),
+  h('section',{},h('h2',{text:'3 · AUTOMATED CHECKS'}),
    h('p',{class:'lc-sub',text:'Release server and time, every route, caching, the edit file (streaming layout, size, format), the launch logic itself, and this browser.'}),
    h('div',{class:'lc-row'},runButton,copyButton),summaryLine,list),
-  h('section',{},h('h2',{text:'3 · BY EYE'}),progress,h('div',{class:'lc-manual'},manual),
+  h('section',{},h('h2',{text:'4 · GAMEPLAY AND DEVICE CHECKS'}),progress,h('div',{class:'lc-manual'},manual),
    h('button',{type:'button',class:'lc-reset',text:'CLEAR TICKS',onclick:()=>{ticks={};saveTicks();for(const b of root.querySelectorAll('.lc-tick input'))b.checked=false;}})),
   h('footer',{class:'lc-foot'},h('a',{href:'/',text:'Open / as a player'}),' · ',h('a',{href:'/monochrome1',text:'/monochrome1'}),' · ',h('a',{href:'/testmonochrome2',text:'Test lab'}),' · ',h('span',{text:'Rehearsal lasts '+REHEARSAL_TTL_MS/60000+' min'}))
  );

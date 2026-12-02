@@ -19,6 +19,22 @@ export function describeClock(clock,{auto=false}={}){
  const near=clock.remainingMs<=NEAR_MS;
  return {state:near?'near':'waiting',parts,showPlay:false,kicker:near?'MONOCHROME 2 / OPENING SOON':'MONOCHROME 2 / RELEASE SCHEDULE',title:near?'Monochrome 2 is almost here.':'Monochrome 2 is coming.',copy:RELEASE_DATE_COPY};
 }
+/** The full-screen countdown shown for the last minute: one big number, and a line that says what is about to happen. */
+export const STAGE_MS=60000;
+export function describeStage(clock,{soundReady=true}={}){
+ if(!clock?.scheduled)return null;
+ if(clock.released||(Number.isFinite(clock.remainingMs)&&clock.remainingMs<=0))return {phase:'opening',seconds:0,number:'00',unit:'',kicker:'MONOCHROME 2',copy:'OPENING · THE SUPPLY RUN BEGINS',soundPrompt:false,urgent:true,announce:'Monochrome 2 is opening.'};
+ if(!Number.isFinite(clock.remainingMs)||clock.remainingMs>STAGE_MS)return null;
+ // Rounded up, so the stage reads 01 for the whole last second and reaches 00 only at the moment it opens.
+ const seconds=Math.max(1,Math.ceil(clock.remainingMs/1000));
+ return {
+  phase:seconds<=10?'final':'minute',seconds,number:String(seconds).padStart(2,'0'),unit:seconds===1?'SECOND':'SECONDS',
+  kicker:'MONOCHROME 2 OPENS IN',copy:'LEVEL 0 · THE BACKROOMS',
+  soundPrompt:!soundReady,urgent:seconds<=10,
+  // Spoken only at milestones, so a screen reader is not read a number every second.
+  announce:[60,30,10,5,4,3,2,1].includes(seconds)?`Monochrome 2 opens in ${seconds} second${seconds===1?'':'s'}.`:null
+ };
+}
 export const partsText=parts=>({days:pad(parts.days),hours:pad(parts.hours),minutes:pad(parts.minutes),seconds:pad(parts.seconds)});
 export function spokenTime(parts){
  const unit=(n,w)=>n?`${n} ${w}${n===1?'':'s'}`:'';
