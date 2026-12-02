@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {createFinalePlayer} from './finale-player.js';
 import {loadPlayerAvatarAsset} from './player-avatar.js';
 import {FINALE_SURFACE_EXIT_PLAYBACK_TIME} from './finale-state.js';
+import './finale.css';
 import './monochrome1-prologue.css';
 
 const wait=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
@@ -12,6 +13,7 @@ const wait=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
  * original "YOU ESCAPED. TOGETHER." title, then hands off under a black fade.
  */
 export async function playMonochrome1Prologue({container=document.querySelector('#scene'),onContinue=()=>{}}={}){
+ document.body.classList.add('monochrome1-prologue-active');
  const curtain=document.createElement('section');
  curtain.className='m1-prologue-curtain';
  curtain.setAttribute('aria-label','Monochrome 1 escape');
@@ -33,7 +35,7 @@ export async function playMonochrome1Prologue({container=document.querySelector(
  const removePageHide=()=>window.removeEventListener('pagehide',handlePageHide);
  const handlePageHide=()=>{
   if(settled)return;
-  settled=true;disposePlayback();curtain.remove();resolveCompletion(false);
+  settled=true;disposePlayback();curtain.remove();document.body.classList.remove('monochrome1-prologue-active');resolveCompletion(false);
  };
  window.addEventListener('pagehide',handlePageHide,{once:true});
 
@@ -41,6 +43,7 @@ export async function playMonochrome1Prologue({container=document.querySelector(
   if(settled)return;
   settled=true;
   try{onContinue();}catch(error){console.error('Monochrome 2 supply run could not start after the prologue.',error);}
+  document.body.classList.remove('monochrome1-prologue-active');
   curtain.classList.add('is-transparent');
   window.setTimeout(()=>{
    curtain.remove();removePageHide();resolveCompletion(true);
@@ -78,6 +81,9 @@ export async function playMonochrome1Prologue({container=document.querySelector(
   renderer.toneMappingExposure=1;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  // createFinalePlayer receives this renderer as borrowed, so it intentionally
+  // does not mount the canvas itself. Mount it in the shared full-screen scene.
+  container.append(renderer.domElement);
 
   const cast=[
    {id:'m1-prologue-runner',name:'Survivor 1',slot:0},
