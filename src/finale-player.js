@@ -6,9 +6,10 @@ import {loadPlayerAvatarAsset} from './player-avatar.js';
 import {JUMPSCARE_MOUTH_URL} from './jumpscare.js';
 import {gamePreferences,reducedMotion,createRenderQuality} from './preferences.js';
 function node(tag,className,text){const el=document.createElement(tag);el.className=className;if(text)el.textContent=text;return el;}
-export function createFinalePlayer({container,renderer:borrowedRenderer,asset,cast,runnerId,buttonId,preview=false,muted=false,audio:initialAudio,onExit=()=>{},onComplete=()=>{},onMuteChange=()=>{}}){
+export function createFinalePlayer({container,renderer:borrowedRenderer,asset,cast,runnerId,buttonId,preview=false,muted=false,audio:initialAudio,endAt=FINALE_DURATION,showEndingTitle=true,onExit=()=>{},onComplete=()=>{},onMuteChange=()=>{}}){
  const renderer=borrowedRenderer??new T.WebGLRenderer({antialias:true}),owned=!borrowedRenderer;
  if(owned){renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;container.append(renderer.domElement);}
+ const finishAt=Number.isFinite(endAt)?Math.max(0,Math.min(FINALE_DURATION,endAt)):FINALE_DURATION;
  const quality=owned?createRenderQuality(renderer):null,prefs=gamePreferences(),mouthTexture=new T.TextureLoader().load(JUMPSCARE_MOUTH_URL);let scene=createFinaleScene({asset,cast,runnerId,buttonId,mouthTexture,reducedMotion:reducedMotion(),quality:prefs.quality});
  let audio=initialAudio??createFinaleAudio({volume:prefs.volume,muted});void audio.resume();
  let disposed=false,completed=false,time=0,origin=performance.now(),previous=origin;
@@ -26,10 +27,10 @@ export function createFinalePlayer({container,renderer:borrowedRenderer,asset,ca
   const replay=node('button','finale-button','Replay'),back=node('button','finale-button','Back to menu');replay.type=back.type='button';replay.addEventListener('click',()=>restart(Number(select.value)));back.addEventListener('click',exit);select.addEventListener('change',()=>restart(Number(select.value)));controls.append(label,replay,sound,back);
  }else controls.append(sound);
  function sample(seconds){
-  if(disposed)return;time=Math.max(0,Math.min(FINALE_DURATION,seconds));const frame=scene.sample(time);audio.setVolume(gamePreferences().volume);audio.sample(time);fade.style.opacity=String(frame.fade);root.dataset.shot=frame.shot;root.dataset.time=time.toFixed(2);bar.style.transform=`scaleX(${time/FINALE_DURATION})`;
-  title.hidden=!frame.title.length;titleSub.hidden=frame.title.length<2;
+  if(disposed)return;time=Math.max(0,Math.min(finishAt,seconds));const frame=scene.sample(time);audio.setVolume(gamePreferences().volume);audio.sample(time);fade.style.opacity=String(frame.fade);root.dataset.shot=frame.shot;root.dataset.time=time.toFixed(2);bar.style.transform=`scaleX(${time/FINALE_DURATION})`;
+  title.hidden=!showEndingTitle||!frame.title.length;titleSub.hidden=!showEndingTitle||frame.title.length<2;
   if(!document.hidden){renderer.toneMappingExposure=.85*gamePreferences().brightness;renderer.render(scene.scene,scene.camera);}
-  if(frame.complete&&!completed){completed=true;onComplete();if(preview)renderer.setAnimationLoop(null);}return frame;
+  const complete=frame.complete||time>=finishAt-1e-6;if(complete&&!completed){completed=true;onComplete();if(preview)renderer.setAnimationLoop(null);}return complete===frame.complete?frame:{...frame,complete};
  }
  function resize(){if(disposed)return;renderer.setSize(container.clientWidth||innerWidth,container.clientHeight||innerHeight);scene.resize((container.clientWidth||innerWidth)/(container.clientHeight||innerHeight));sample(time);}
  function frame(){const now=performance.now();quality?.update(Math.min(.2,(now-previous)/1000),gamePreferences().quality);previous=now;sample((now-origin)/1000);}
