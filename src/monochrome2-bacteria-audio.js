@@ -12,12 +12,15 @@ export const BACTERIA_SOUNDS=Object.freeze({
  chase:'/audio/monochrome2/bacteria/chase.mp3',
  jumpscare:'/audio/monochrome2/bacteria/jumpscare.mp3'
 });
-export const BACTERIA_AUDIO=Object.freeze({range:34,knockRange:30,noticeRange:38,chaseGain:.9,knockGain:1,noticeGain:1,scareGain:1});
+// These are intentionally stronger than the original mix. A dedicated compressor below
+// catches peaks so the louder one-shots do not produce harsh digital clipping.
+export const BACTERIA_AUDIO=Object.freeze({range:34,knockRange:30,noticeRange:38,chaseGain:3.4,knockGain:4,noticeGain:1,scareGain:4});
 /** Distance -> 0..1 gain: full inside 2 m, silent at `range`, a steady curve in between. */
 export const proximityGain=(distance,range)=>!Number.isFinite(distance)||distance>=range?0:Math.pow(Math.max(0,Math.min(1,(range-Math.max(2,distance))/(range-2))),1.6);
 export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
- let context=null,master=null,listener=null,disposed=false,loop=null,loopGain=null,loopPan=null,loopFilter=null,scare=null;
+ let context=null,master=null,limiter=null,listener=null,disposed=false,loop=null,loopGain=null,loopPan=null,loopFilter=null,scare=null;
  const buffers={},loading=new Map(),last={knocks:0,notices:0},abort=new AbortController(),playing=new Set();
+ function output(){return limiter??master;}
  function load(name){
   if(buffers[name])return Promise.resolve(buffers[name]);
   if(!loading.has(name))loading.set(name,fetch(urls[name],{signal:abort.signal}).then(r=>{if(!r.ok)throw new Error(`Bacteria sound ${name} failed (${r.status})`);return r.arrayBuffer();}).then(b=>context.decodeAudioData(b)).then(b=>{buffers[name]=b;return b;}).catch(e=>{if(!disposed)onError(e);return null;}));
@@ -31,7 +34,7 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   const buffer=buffers[name];if(!buffer||!context||context.state!=='running')return;
   const level=(source?proximityGain(Math.hypot(source.x-listener.x,source.z-listener.z),range):1)*gain;if(!Number.isFinite(level)||level<=.003)return;
   const src=context.createBufferSource();src.buffer=buffer;const g=context.createGain();g.gain.value=level;src.connect(g);
-  if(source){const p=panner(source);g.connect(p);p.connect(master);src.onended=()=>{p.disconnect();g.disconnect();playing.delete(src);};}else{g.connect(master);src.onended=()=>{g.disconnect();playing.delete(src);};}
+  if(source){const p=panner(source);g.connect(p);p.connect(output());src.onended=()=>{p.disconnect();g.disconnect();playing.delete(src);};}else{g.connect(output());src.onended=()=>{g.disconnect();playing.delete(src);};}
   playing.add(src);src.start();return src;
  }
  function ensureLoop(){
@@ -40,10 +43,17 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   // A short loop-point crossfade is baked into the file's fades; keep the join soft with a gentle low-pass when walls are in the way.
   loopFilter=context.createBiquadFilter();loopFilter.type='lowpass';loopFilter.frequency.value=18000;
   loopGain=context.createGain();loopGain.gain.value=0;loopPan=context.createPanner();loopPan.panningModel='HRTF';loopPan.distanceModel='inverse';loopPan.refDistance=4;loopPan.rolloffFactor=1;
-  loop.connect(loopFilter);loopFilter.connect(loopGain);loopGain.connect(loopPan);loopPan.connect(master);loop.start();
+  loop.connect(loopFilter);loopFilter.connect(loopGain);loopGain.connect(loopPan);loopPan.connect(output());loop.start();
  }
  return {
-  attach(ctx,out){if(disposed||context||!ctx)return;context=ctx;master=out;for(const n of Object.keys(urls))void load(n);},
+  attach(ctx,out){if(disposed||context||!ctx)return;context=ctx;master=out;
+   // Keep the Bacteria mix on its own dynamics-controlled path. Spatial panning and
+   // distance attenuation happen before this stage, so the positional sound remains intact.
+   if(typeof ctx.createDynamicsCompressor==='function'){
+    limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.12;limiter.connect(master);
+   }
+   for(const n of Object.keys(urls))void load(n);
+  },
   /** Call every frame with the Bacteria's state and the listener. */
   update({listener:l,source,mode,knocks=0,notices=0,paused=false,occluded=false,delta=1/60}){
    if(disposed||!context||!l)return;listener=l;
@@ -65,6 +75,6 @@ export function createBacteriaAudio({onError=()=>{},urls=BACTERIA_SOUNDS}={}){
   /** The scream, when the Bacteria catches you. */
   jumpscare(){if(disposed||!context)return;try{scare?.stop();}catch{}if(loopGain)loopGain.gain.setTargetAtTime(0,context.currentTime,.02);scare=shot('jumpscare',null,BACTERIA_AUDIO.scareGain,Infinity)??null;},
   get ready(){return !!buffers.chase&&!!buffers.knock&&!!buffers.jumpscare;},
-  dispose(){disposed=true;abort.abort();for(const s of playing){try{s.stop();}catch{}}playing.clear();try{loop?.stop();}catch{}loop?.disconnect();loopFilter?.disconnect();loopGain?.disconnect();loopPan?.disconnect();loop=null;}
+  dispose(){disposed=true;abort.abort();for(const s of playing){try{s.stop();}catch{}}playing.clear();try{loop?.stop();}catch{}loop?.disconnect();loopFilter?.disconnect();loopGain?.disconnect();loopPan?.disconnect();limiter?.disconnect();limiter=null;loop=null;}
  };
 }
