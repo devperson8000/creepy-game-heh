@@ -23,34 +23,30 @@ async function startLevel(){
 }
 /** After the edit (and for returning players): the Monochrome 2 home screen, then Level 0 or the existing lobby. */
 async function startPlay(){
- if(new URLSearchParams(location.search).has('join'))return startLevel(); // an invite goes straight in, as before
  const {showMonochrome2Home}=await import('./monochrome2-home.js');
  return new Promise(resolve=>{
   const done=game=>resolve(game);
+  const stageFor=async()=>(await import('./monochrome2-staging.js')).createMonochrome2Staging;
   showMonochrome2Home({
-   onSingle:()=>startLevel().then(done).catch(fatal),
+   onSingle:async({back,close})=>{
+    try{
+     const create=await stageFor();let stage=null;
+     stage=create({onBack:()=>{stage.dispose();back();},onCross:()=>{stage.dispose();close();startLevel().then(done).catch(fatal);}});
+    }catch(error){fatal(error);}
+   },
    onMulti:async({back,close})=>{
-    const [{createBackroomsLobby},{startBackrooms}]=await Promise.all([import('./backrooms-lobby.js'),import('./backrooms.js')]);
-    createBackroomsLobby({variant:'monochrome2',onClose:back,onStart:data=>{close();done(startBackrooms(document.querySelector('#scene'),{...data,variant:'monochrome2'}));}});
+    const [{createBackroomsLobby},{startBackrooms},create]=await Promise.all([import('./backrooms-lobby.js'),import('./backrooms.js'),stageFor()]);
+    createBackroomsLobby({variant:'monochrome2',stage:create,onClose:back,onStart:data=>{close();done(startBackrooms(document.querySelector('#scene'),{...data,variant:'monochrome2'}));}});
    }
   });
  });
-}
-/** Install the title-card handoff; after the player enters, play the edit before starting Level 0. */
-async function wireFinish(runtime){
- const {installMonochrome2Handoff}=await import('./monochrome2-handoff.js');
- const edit=prepareMonochrome2Edit(); // preloads while the cinematic plays
- installMonochrome2Handoff(runtime,{start:async()=>{
-  const {game}=await completeIntro({runtime,edit,seen:introSeen,startPlay,setAddress});
-  return game;
- }});
 }
 /** At zero, open the supply run in this same page without a Play button or a full page reload. */
 export async function openMonochrome2InPlace({closeHome}={}){
  try{
   await getSupplyRun().open({closeHome,afterBegin:runtime=>{
    document.title=TITLE;window.monochrome2Intro=runtime;setAddress(MONOCHROME2_HOME);
-   void wireFinish(runtime).catch(fatal);
+   void wireFinish(runtime,{auto:true}).catch(fatal);
    getCountdownStage().hide({fade:true});
   }});
  }catch(error){console.error(error);location.assign('/');}
@@ -62,7 +58,7 @@ async function introRequired(){
  const runtime=startMonochrome2Intro({supplyRun:true,autoplay:true});
  window.monochrome2Intro=runtime;
  void createWarmer({assets:LEVEL0_ASSETS,importers:[()=>import('./monochrome2-play.js')]}).warm();
- await wireFinish(runtime);
+ await wireFinish(runtime,{auto:true});
 }
 /** Before release, /monochrome2 remains a cinematic preview; entering after release uses the edit handoff. */
 async function introPreview(){

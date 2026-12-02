@@ -4,15 +4,17 @@ import {encodeBackroomsRoom,parseBackroomsRoom,backroomsRoomCode} from './backro
 import {createBackroomsChat} from './backrooms-chat.js';
 import './voice-chat.css';
 import './backrooms-lobby.css';
-export function createBackroomsLobby({onStart,onClose,preview='',variant=null,createClient=()=>createLobbyClient({game:'backrooms',restoreSession:false})}={}){
+export function createBackroomsLobby({onStart,onClose,preview='',variant=null,stage=null,createClient=()=>createLobbyClient({game:'backrooms',restoreSession:false})}={}){
  const client=createClient();client.voice=createVoiceChat({client});const voicePanel=document.querySelector('#voice-chat');document.body.classList.add('br-network');
  const root=document.createElement('div');root.className='br-lobby';root.setAttribute('role','dialog');root.setAttribute('aria-label',variant?'Monochrome 2 multiplayer':'Backrooms multiplayer');
  root.innerHTML='<header><button data-back>← Back</button><h1>Multiplayer</h1><span data-code></span></header><p class="br-lobby-status" role="status">Connecting…</p><main></main><footer><small>'+(variant?'MONOCHROME 2 · LEVEL 0 · 2–4 PLAYERS':'LEVEL 0 · 2–4 PLAYERS · BROWSER CO-OP')+'</small></footer>';document.body.append(root);
- const main=root.querySelector('main'),status=root.querySelector('[role="status"]'),code=root.querySelector('[data-code]');let room=null,lobbies=[],name='Wanderer',disposed=false,connected=false,screen='browse',chat=null,pending=false;const approved=new Set();try{name=localStorage.getItem('backrooms.playerName')||name;}catch{}
+ const main=root.querySelector('main'),status=root.querySelector('[role="status"]'),code=root.querySelector('[data-code]');let staging=null,room=null,lobbies=[],name='Wanderer',disposed=false,connected=false,screen='browse',chat=null,pending=false;const approved=new Set();try{name=localStorage.getItem('backrooms.playerName')||name;}catch{}
  let image=preview;if(image)root.style.setProperty('--lobby-background','url("'+image+'")');
  function button(label,action,cls=''){const b=document.createElement('button');b.textContent=label;b.className=cls;b.addEventListener('click',action);return b;}
  function send(type,data){if(!client.send(type,data))status.textContent='Not connected. Please retry.';}
- function notice(text){status.textContent=text;}
+ function notice(text){status.textContent=text;staging?.say?.(text);}
+ function mountStage(){root.style.display='none';if(staging){staging.refresh?.();return;}staging=stage({client,getRoom:()=>room,voicePanel,onReady:ready=>send('ready',{ready}),onLeave:()=>send('leave'),onInvite:invite,onCross:()=>{if(room?.ownerId===client.id)send('start',{});}});}
+ function unmountStage(){if(!staging)return;staging.dispose();staging=null;if(voicePanel)document.body.append(voicePanel);root.style.display='';}
  function browser(){
   chat?.dispose();chat=null;screen='browse';root.scrollTop=0;main.className='br-server-browser';main.innerHTML='<div class="br-browser-heading"><label>Player name <input data-name maxlength="24" autocomplete="nickname"></label><button data-refresh>Refresh</button></div><div class="br-server-table"><div class="br-table-head"><span>Server</span><span>Players</span><span>Game</span><span></span></div><div data-rooms></div></div><div class="br-browser-actions"><button data-create>Create server</button><form data-join-code><input aria-label="Room code" placeholder="ROOM CODE" maxlength="8" pattern="[a-fA-F0-9]{8}" required><button>Enter with room code</button></form></div>';
   const input=main.querySelector('[data-name]');input.value=name;input.addEventListener('input',()=>{name=input.value.trim().slice(0,24);try{localStorage.setItem('backrooms.playerName',name);}catch{}});
@@ -51,15 +53,15 @@ export function createBackroomsLobby({onStart,onClose,preview='',variant=null,cr
  const unsubscribe=client.subscribe(e=>{
   if(disposed)return;
   if(e.type==='lobbies'){lobbies=e.lobbies;drawRooms();}
-  if(e.type==='lobby'){room=e.lobby;pending=false;if(room)waiting();else{code.textContent='';browser();}}
+  if(e.type==='lobby'){room=e.lobby;pending=false;if(room){if(stage){room={...room,code:backroomsRoomCode(room.id)};mountStage();}else waiting();}else{unmountStage();code.textContent='';browser();}}
   if(e.type==='started'){const meta=parseBackroomsRoom(room?.name);const activeClient=client;const data={...e,classic:true};dispose(false);onStart({client:activeClient,session:data});}
   if(e.type==='error'){pending=false;notice(e.message);if(screen==='create')main.querySelector('[type="submit"]').disabled=false;drawRooms();}
   if(e.type==='rejected'){pending=false;notice(e.reason==='declined'?'The host declined your request.':'That lobby is no longer available.');drawRooms();}
-  if(e.type==='roomClosed'){room=null;pending=false;code.textContent='';browser();notice('The host left the lobby.');}
+  if(e.type==='roomClosed'){unmountStage();room=null;pending=false;code.textContent='';browser();notice('The host left the lobby.');}
   if(e.type==='connection'){connected=e.status==='connected';if(e.status==='reconnecting')notice('Reconnecting…');}
  });
  root.querySelector('[data-back]').addEventListener('click',()=>{if(room){send('leave');return;}dispose();onClose();});
- function dispose(close=true){if(disposed)return;disposed=true;unsubscribe();chat?.dispose();if(!close&&voicePanel)document.body.append(voicePanel);root.remove();if(close){client.voice.dispose();void client.close();document.body.classList.remove('br-network');}}
+ function dispose(close=true){if(disposed)return;disposed=true;unsubscribe();unmountStage();chat?.dispose();if(!close&&voicePanel)document.body.append(voicePanel);root.remove();if(close){client.voice.dispose();void client.close();document.body.classList.remove('br-network');}}
  browser();void client.connect().then(()=>{connected=true;notice('Choose a server, enter a room code, or create a server.');drawRooms();const inviteCode=new URLSearchParams(location.search).get('join');if(inviteCode){const form=main.querySelector('[data-join-code]');form.querySelector('input').value=inviteCode.toUpperCase();}}).catch(e=>notice(e.message));
  return {client,get room(){return room;},root,dispose};
 }

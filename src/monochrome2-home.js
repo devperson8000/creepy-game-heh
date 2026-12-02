@@ -15,7 +15,7 @@ export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
  let closed=false;
  const close=()=>{if(closed)return;closed=true;root.remove();document.body.classList.remove('overlay-open');};
  const single=root.querySelector('[data-single]'),multi=root.querySelector('[data-multi]');
- single.addEventListener('click',()=>{close();onSingle?.();});
+ single.addEventListener('click',()=>{root.hidden=true;onSingle?.({back:()=>{root.hidden=false;single.focus();},close});});
  multi.addEventListener('click',()=>{root.hidden=true;onMulti?.({back:()=>{root.hidden=false;multi.focus();},close});});
  single.focus();
  return {root,close};
