@@ -1,9 +1,8 @@
 import './monochrome2-home.css';
 
 /**
- * Monochrome 2 home screen. The two mode buttons deliberately retain their existing
- * callbacks and { back, close } contract so the single-player staging room and
- * multiplayer lobby continue to open exactly as before.
+ * Monochrome 2 home screen. Keep the existing callbacks and { back, close } contract:
+ * Single Player still opens its staging room and Multiplayer still opens the existing lobby.
  */
 export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
  const root=document.createElement('main');
@@ -11,43 +10,37 @@ export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
  root.setAttribute('aria-label','Monochrome 2 home');
  root.innerHTML=
   '<div class="m2-home-world" aria-hidden="true">'+
-   '<div class="m2-home-corridor"></div>'+
-   '<div class="m2-home-door"><i></i></div>'+
-   '<div class="m2-home-floor"></div>'+
-   '<div class="m2-home-light"></div>'+
+   '<div class="m2-room-ceiling"><i></i><i></i><i></i><i></i></div>'+
+   '<div class="m2-room-wall m2-room-wall-left"></div>'+
+   '<div class="m2-room-back-wall"><div class="m2-room-door"><i></i></div></div>'+
+   '<div class="m2-room-wall m2-room-wall-right"></div>'+
+   '<div class="m2-room-floor"></div>'+
+   '<div class="m2-room-pipes"></div>'+
   '</div>'+
-  '<div class="m2-home-vignette" aria-hidden="true"></div>'+
-  '<div class="m2-home-shell">'+
-   '<header class="m2-home-header">'+
-    '<div class="m2-home-brand"><span class="m2-home-mark">M</span><span>MONOCHROME ARCHIVE<small>FIELD RECORDING / 002</small></span></div>'+
-    '<div class="m2-home-signal"><i></i><span>TRANSMISSION ACTIVE</span><b>LEVEL 0</b></div>'+
-   '</header>'+
-   '<div class="m2-home-content">'+
-    '<section class="m2-home-copy">'+
-     '<p class="m2-home-kicker">THE BACKROOMS <span>/</span> SECTOR 00</p>'+
-     '<h1>MONOCHROME<span class="m2-home-two">2</span></h1>'+
-     '<div class="m2-home-rule"><i></i></div>'+
-     '<p class="m2-home-tagline">YOU ARE NOT WHERE YOU LEFT.</p>'+
-     '<p class="m2-home-description">The lights are still on. The halls are still changing. Find your way through Level 0.</p>'+
-     '<div class="m2-home-coordinates"><span>LOCATION <b>UNKNOWN</b></span><span>EXIT <b>NOT FOUND</b></span></div>'+
-    '</section>'+
-    '<nav class="m2-home-modes" aria-label="Choose game mode">'+
-     '<p class="m2-home-select-label">SELECT ENTRY POINT</p>'+
-     '<button type="button" class="m2-home-mode" data-single>'+
-      '<span class="m2-home-mode-index">01 <i>/</i> SOLO</span>'+
-      '<span class="m2-home-mode-main"><strong>Single Player</strong><i aria-hidden="true"></i></span>'+
-      '<span class="m2-home-mode-detail">Enter the halls alone.</span>'+
-     '</button>'+
-     '<button type="button" class="m2-home-mode" data-multi>'+
-      '<span class="m2-home-mode-index">02 <i>/</i> CO-OP</span>'+
-      '<span class="m2-home-mode-main"><strong>Multiplayer</strong><i aria-hidden="true"></i></span>'+
-      '<span class="m2-home-mode-detail">Find your team. Stay together.</span>'+
-     '</button>'+
-     '<p class="m2-home-mode-foot">ALL PATHS LEAD SOMEWHERE.</p>'+
-    '</nav>'+
-   '</div>'+
-   '<footer class="m2-home-footer"><span>MONOCHROME 2 <i>—</i> IN THE BACKROOMS</span><span>HEADPHONES RECOMMENDED <b>●</b></span></footer>'+
-  '</div>';
+  '<div class="m2-home-atmosphere" aria-hidden="true"></div>'+
+  '<section class="m2-home-menu" aria-label="Monochrome 2 menu">'+
+   '<div class="m2-home-sign-edge" aria-hidden="true"></div>'+
+   '<div class="m2-home-sign-meta"><span>LEVEL 0</span><span>NO EXIT FOUND</span></div>'+
+   '<p class="m2-home-kicker">YOU HAVE ENTERED</p>'+
+   '<h1>MONOCHROME <em>2</em></h1>'+
+   '<p class="m2-home-world-name">THE BACKROOMS</p>'+
+   '<div class="m2-home-divider"><i></i></div>'+
+   '<p class="m2-home-description">The halls keep going. The lights keep humming. Something is moving out there.</p>'+
+   '<nav class="m2-home-options" aria-label="Choose game mode">'+
+    '<button type="button" class="m2-home-option m2-home-option-primary" data-single>'+
+     '<span class="m2-home-option-number">01</span>'+
+     '<span class="m2-home-option-copy"><strong>Single Player</strong><small>ENTER THE HALLS ALONE</small></span>'+
+     '<span class="m2-home-option-arrow" aria-hidden="true">↗</span>'+
+    '</button>'+
+    '<button type="button" class="m2-home-option" data-multi>'+
+     '<span class="m2-home-option-number">02</span>'+
+     '<span class="m2-home-option-copy"><strong>Multiplayer</strong><small>FIND YOUR WAY TOGETHER</small></span>'+
+     '<span class="m2-home-option-arrow" aria-hidden="true">↗</span>'+
+    '</button>'+
+   '</nav>'+
+   '<div class="m2-home-sign-footer"><span>KEEP MOVING</span><span>DON’T FOLLOW THE HUM</span></div>'+
+  '</section>'+
+  '<div class="m2-home-corner-note" aria-hidden="true"><span>PROPERTY OF NO ONE</span><i></i><span>ROOM COUNT: UNKNOWN</span></div>';
  document.body.classList.add('overlay-open');
  document.body.append(root);
  let closed=false;
