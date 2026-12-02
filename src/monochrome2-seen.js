@@ -6,7 +6,7 @@
 import {readRehearsal,REHEARSAL_SEEN_KEY} from './monochrome2-rehearsal.js';
 
 export const INTRO_SEEN_KEY='monochrome2.intro-seen';
-export const INTRO_VERSION=1;
+export const INTRO_VERSION=2;
 
 const guard=pick=>{try{return pick()??null;}catch{return null;}};
 
