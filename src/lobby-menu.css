@@ -86,3 +86,244 @@
 .lobby-play-monochrome2{width:100%;margin-top:16px}
 .lobby-play-monochrome2[hidden]{display:none}
 @media(max-width:720px){.lobby-countdown{gap:5px}.lobby-countdown-cell{min-width:40px}}
+
+
+/* Christmas menu theme — intentionally scoped to the Singleplayer / Multiplayer
+   selection screen. Multiplayer lobby, staging room, and game UI are unaffected. */
+.lobby-menu[data-screen="mode"] {
+  --lobby-ink: #f3eee0;
+  --lobby-muted: #b6b9a8;
+  --lobby-accent: #e5c985;
+  background: #07100b;
+  color: var(--lobby-ink);
+}
+.lobby-menu[data-screen="mode"] .lobby-atmosphere {
+  background:
+    radial-gradient(ellipse at 8% 10%, #a8322b24, transparent 32%),
+    radial-gradient(ellipse at 91% 13%, #b58a3b20, transparent 35%),
+    radial-gradient(ellipse at 54% 68%, #1d5a382b, transparent 49%),
+    linear-gradient(110deg, #07100b 4%, #0c1b12ed 44%, #10180ee8 76%, #080d09);
+}
+.lobby-menu[data-screen="mode"] .lobby-atmosphere::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: -4%;
+  top: -112px;
+  width: 108%;
+  height: 190px;
+  border-bottom: 2px solid #31523a;
+  border-radius: 0 0 50% 50%;
+  background:
+    radial-gradient(circle at 8% 73%, #f5d88d 0 2px, #f5d88d66 3px, transparent 10px),
+    radial-gradient(circle at 20% 68%, #bd4941 0 2px, #bd494166 3px, transparent 10px),
+    radial-gradient(circle at 32% 65%, #f5d88d 0 2px, #f5d88d66 3px, transparent 10px),
+    radial-gradient(circle at 44% 63%, #6caa78 0 2px, #6caa7866 3px, transparent 10px),
+    radial-gradient(circle at 56% 63%, #f5d88d 0 2px, #f5d88d66 3px, transparent 10px),
+    radial-gradient(circle at 68% 65%, #bd4941 0 2px, #bd494166 3px, transparent 10px),
+    radial-gradient(circle at 80% 68%, #f5d88d 0 2px, #f5d88d66 3px, transparent 10px),
+    radial-gradient(circle at 92% 73%, #6caa78 0 2px, #6caa7866 3px, transparent 10px);
+  filter: drop-shadow(0 3px 8px #0008);
+  animation: m2-christmas-lights 4.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.lobby-menu[data-screen="mode"] .lobby-atmosphere::after {
+  opacity: .58;
+}
+.lobby-menu[data-screen="mode"] .lobby-header {
+  border-bottom-color: #b18d4b3b;
+}
+.lobby-menu[data-screen="mode"] .lobby-brand {
+  color: #f0e9d6;
+  text-shadow: 0 0 22px #d0b16b20;
+}
+.lobby-menu[data-screen="mode"] .lobby-brand span {
+  color: #b9a875;
+}
+.lobby-menu[data-screen="mode"] .lobby-header-tag {
+  color: #9cae9a;
+}
+.lobby-menu[data-screen="mode"] .lobby-header-tag::before {
+  background: #bd4941;
+  box-shadow: 0 0 10px #bd494166;
+}
+.lobby-menu[data-screen="mode"] .lobby-content {
+  position: relative;
+}
+.lobby-menu[data-screen="mode"] .lobby-content::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .25;
+  background-image:
+    radial-gradient(circle, #fff8 0 1px, transparent 1.8px),
+    radial-gradient(circle, #fff7 0 1px, transparent 1.8px),
+    radial-gradient(circle, #fff6 0 1px, transparent 1.8px);
+  background-size: 130px 130px, 190px 190px, 260px 260px;
+  background-position: 5px -130px, 60px -190px, 100px -260px;
+  animation: m2-christmas-snowfall 24s linear infinite;
+}
+.lobby-menu[data-screen="mode"] .lobby-content > * {
+  position: relative;
+  z-index: 1;
+}
+.lobby-menu[data-screen="mode"] .lobby-eyebrow {
+  color: #d6b875;
+  text-shadow: 0 0 18px #b88e4b22;
+}
+.lobby-menu[data-screen="mode"] .lobby-eyebrow::before {
+  content: "✦";
+  display: inline-block;
+  margin-right: 9px;
+  color: #b84b43;
+  text-shadow: 0 0 12px #b84b4355;
+}
+.lobby-menu[data-screen="mode"] .lobby-intro h1 {
+  color: #f0ead8;
+  text-shadow: 0 4px 34px #000a, 0 0 35px #c5a35a12;
+}
+.lobby-menu[data-screen="mode"] .lobby-intro h1::after {
+  content: "HOLIDAY TRANSMISSION  /  DECEMBER";
+  display: block;
+  margin-top: 18px;
+  color: #9eae93;
+  font: 8px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 400;
+  letter-spacing: .22em;
+}
+.lobby-menu[data-screen="mode"] .lobby-description {
+  color: #b8bdad;
+}
+.lobby-menu[data-screen="mode"] .lobby-route {
+  color: #9eaa94;
+}
+.lobby-menu[data-screen="mode"] .lobby-route span + span::before {
+  color: #b84b43;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-options {
+  gap: 16px;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-card {
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 176px;
+  border: 1px solid #c8ad6c55;
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse at 100% 0%, #bd49411a, transparent 48%),
+    linear-gradient(128deg, #173424ed 0%, #0e1b13f5 55%, #0a120df5 100%);
+  box-shadow: inset 0 1px #ffffff13, inset 0 0 35px #c9d8b908, 0 20px 55px #0007;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease, background .25s ease;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, #d3b875, #b84940 52%, #315e42);
+  opacity: .9;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-card:last-child {
+  background:
+    radial-gradient(ellipse at 100% 0%, #d4b66c16, transparent 48%),
+    linear-gradient(128deg, #142d23ed 0%, #101b14f5 55%, #0a120df5 100%);
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-card:hover:enabled {
+  transform: translateY(-3px);
+  border-color: #e0c47f9c;
+  background:
+    radial-gradient(ellipse at 100% 0%, #c14c4229, transparent 48%),
+    linear-gradient(128deg, #1d422ded 0%, #14251af5 55%, #0d1710f5 100%);
+  box-shadow: inset 0 1px #ffffff1b, 0 25px 60px #0009, 0 0 28px #bfa15c12;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-number {
+  color: #d9bf81;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-card strong {
+  color: #f0ead9;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-detail {
+  color: #b5c1af;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-arrow,
+.lobby-menu[data-screen="mode"] .lobby-mode-arrow::after {
+  border-color: #d9bf81;
+  background-color: #d9bf81;
+}
+.lobby-menu[data-screen="mode"] .lobby-right-stack {
+  gap: 18px;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon {
+  border-color: #c9aa6759;
+  background:
+    radial-gradient(ellipse at 94% 0%, #b8494020, transparent 48%),
+    linear-gradient(145deg, #172d20f4, #0c1510fa 70%);
+  box-shadow: inset 0 1px #ffffff12, 0 18px 48px #0007;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-kicker,
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-local {
+  color: #d0b779;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon h2 {
+  color: #f0ead9;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-copy {
+  color: #b6c0b2;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-footer {
+  border-top-color: #d7c48b24;
+  color: #8da18e;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-signal i:nth-child(3n + 1) {
+  background: #c65349;
+  box-shadow: 0 0 8px #c6534970;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-signal i:nth-child(3n + 2) {
+  background: #d8bc76;
+  box-shadow: 0 0 8px #d8bc7670;
+}
+.lobby-menu[data-screen="mode"] .lobby-coming-soon-signal i:nth-child(3n) {
+  background: #6d9c70;
+  box-shadow: 0 0 8px #6d9c7070;
+}
+.lobby-menu[data-screen="mode"] .lobby-notice {
+  color: #d0bd8c;
+}
+.lobby-menu[data-screen="mode"] .lobby-footer {
+  border-top-color: #b18d4b32;
+  color: #9aa38f;
+}
+@keyframes m2-christmas-snowfall {
+  from { background-position: 5px -130px, 60px -190px, 100px -260px; }
+  to { background-position: 5px 0, 60px 0, 100px 0; }
+}
+@keyframes m2-christmas-lights {
+  from { opacity: .72; }
+  to { opacity: 1; }
+}
+@media (max-width: 700px) {
+  .lobby-menu[data-screen="mode"] .lobby-atmosphere::before {
+    height: 150px;
+    top: -100px;
+  }
+  .lobby-menu[data-screen="mode"] .lobby-mode-card {
+    min-height: 148px;
+  }
+  .lobby-menu[data-screen="mode"] .lobby-intro h1::after {
+    margin-top: 13px;
+    font-size: 7px;
+    letter-spacing: .16em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-menu[data-screen="mode"] .lobby-content::before,
+  .lobby-menu[data-screen="mode"] .lobby-atmosphere::before {
+    animation: none;
+  }
+  .lobby-menu[data-screen="mode"] .lobby-mode-card {
+    transition: none;
+  }
+}
