@@ -5,6 +5,11 @@ import {moveInWorld} from './level.js';
 import {gamePreferences} from './preferences.js';
 import {STAGE,createStageMotion,wallOpen,hasCrossed,broadcastZ,everyoneCrossed} from './monochrome2-staging-logic.js';
 import {M2_STAGE_ORIGIN,M2_STAGE_YAW,roomToWorld,worldToRoom} from './monochrome2-start.js';
+import {createApprovalStation} from './monochrome2-approval.js';
+import {createLobbyFestive} from './monochrome2-festive-lobby.js';
+import {createNewYearEvent} from './monochrome2-newyear-event.js';
+import {syncSeasonClock,seasonPhase,msToNewYear,inCountdownWindow,formatClock} from './monochrome2-seasonal.js';
+import {reducedMotion} from './preferences.js';
 import './monochrome2-staging.css';
 
 const canvasTex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
@@ -76,9 +81,10 @@ function buildStage(){
  const glowMat=new THREE.MeshBasicMaterial({map:canvasTex(64,8,(g,w,h)=>{const r=g.createLinearGradient(0,0,w,0);r.addColorStop(0,'rgba(255,217,154,0)');r.addColorStop(.5,'rgba(255,217,154,1)');r.addColorStop(1,'rgba(255,217,154,0)');g.fillStyle=r;g.fillRect(0,0,w,h);}),transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});own.push(glowMat);
  mesh(new THREE.PlaneGeometry(.18,H-.34),glowMat,0,(H-.34)/2+.17,-HZ+.0015);
  const hairLight=new THREE.PointLight(0xffd7a1,.25,5,2);hairLight.position.set(0,1.5,-HZ+.5);group.add(hairLight);
- return {level,scene,group,colliders,lights,hairMat,glowMat,hairLight,
+ const festive=createLobbyFestive({group,H,HX,HZ,colliders,lights,reduced:()=>reducedMotion()});
+ return {level,scene,group,colliders,lights,hairMat,glowMat,hairLight,festive,
   spawn:slot=>({x:-3+(slot%4)*2,z:4.9,yaw:0,pitch:0}),
-  dispose(){for(const o of own)o.dispose?.();level.dispose();}};
+  dispose(){festive.dispose();for(const o of own)o.dispose?.();level.dispose();}};
 }
 
 /**
@@ -86,9 +92,11 @@ function buildStage(){
  * pose channel) and left out for Single Player. Single Player hands over (onCross) a few steps past the wall, already
  * standing in the map; multiplayer asks the lobby to start (onAllCrossed) once everyone has crossed.
  */
-export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=()=>{},onAllCrossed=()=>{},onReady=null,onLeave=null,onInvite=null,onBack=null,voicePanel=null}={}){
+export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=()=>{},onAllCrossed=()=>{},onReady=null,onLeave=null,onInvite=null,onBack=null,voicePanel=null,onAnswerRequest=()=>{}}={}){
  const single=!client,world=buildStage(),lvl=world.level;
  const root=document.createElement('div');root.className='m2-stage';document.body.append(root);
+ void syncSeasonClock();const ny=createNewYearEvent({root,reduced:()=>reducedMotion()});
+ const ptr={x:0,y:0};
  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=THREE.SRGBColorSpace;root.append(renderer.domElement);
  const camera=new THREE.PerspectiveCamera(68,1,.06,120);camera.rotation.order='YXZ';world.group.add(camera);
  const room=()=>getRoom();
@@ -105,20 +113,23 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
  if(single){if(onBack)btn('← Back',()=>onBack());}
  else{readyBtn=btn('Ready',()=>onReady?.(!me()?.ready),'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());if(voicePanel)hud.append(voicePanel);}
  const keys=new Set(),abort=new AbortController(),opt={signal:abort.signal};
- let msg='',msgUntil=0,drag=null,disposed=false,last=performance.now(),clock=0,sendClock=0,handed=false,audio=null,wasOpen=false,startSentAt=-Infinity,rosterKey='';
+ let msg='',msgUntil=0,drag=null,dragged=0,disposed=false,last=performance.now(),clock=0,sendClock=0,handed=false,audio=null,wasOpen=false,startSentAt=-Infinity,rosterKey='';
  const avatars=new Map(),poses=new Map(),remoteZ=new Map();let asset=null,avatarLib=null;
  if(!single)import('./player-avatar.js').then(async lib=>{avatarLib=lib;asset=await lib.loadPlayerAvatarAsset();}).catch(()=>{});
  const unsub=client?.subscribe?.(e=>{if(e.type==='waitingPose'&&room()?.members.some(m=>m.id===e.playerId)){remoteZ.set(e.playerId,e.pose.z);if(!poses.has(e.playerId))poses.set(e.playerId,createPoseBuffer({delay:.13,adaptive:true}));poses.get(e.playerId).push(performance.now()/1000,{...e.pose,height:0,status:'alive'});}});
  function hum(){if(audio||!window.AudioContext)return;try{const c=new AudioContext(),g=c.createGain();g.gain.value=.05*(gamePreferences().volume??1);g.connect(c.destination);for(const f of [60,120.5,181]){const o=c.createOscillator();o.frequency.value=f;const v=c.createGain();v.gain.value=f===60?.6:.2;o.connect(v);v.connect(g);o.start();}audio={c,g};}catch{}}
  const look=(x,y)=>{const s=.0021*(gamePreferences().sensitivity??1);own.yaw-=x*s;own.pitch=Math.max(-1.3,Math.min(1.3,own.pitch-y*s));};
- renderer.domElement.addEventListener('click',()=>{hum();try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}},opt);
+ const ndcOf=e=>{const b=renderer.domElement.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width)*2-1,y:-(((e.clientY-b.top)/b.height)*2-1)};};
+ renderer.domElement.addEventListener('click',e=>{hum();if(approval?.busy)return;if(dragged<8&&approval?.aimed(own)){approval.open();return;}if(dragged<8)world.festive.click(camera,document.pointerLockElement?null:ndcOf(e));try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}},opt);
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);},opt);
- renderer.domElement.addEventListener('pointerdown',e=>{if(!document.pointerLockElement){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}},opt);
- renderer.domElement.addEventListener('pointermove',e=>{if(drag){look(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY};}},opt);
+ renderer.domElement.addEventListener('pointerdown',e=>{dragged=0;if(!document.pointerLockElement){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}},opt);
+ renderer.domElement.addEventListener('pointermove',e=>{ptr.x=e.clientX;ptr.y=e.clientY;if(drag){dragged+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);look(e.clientX-drag.x,e.clientY-drag.y);drag={x:e.clientX,y:e.clientY};}},opt);
  for(const t of ['pointerup','pointercancel'])renderer.domElement.addEventListener(t,()=>{drag=null;},opt);
- document.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea'))return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){keys.add(e.code);e.preventDefault();hum();}},opt);
+ document.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea'))return;if(approval?.key(e))return;if((e.code==='KeyE'||e.code==='Enter')&&!e.target.closest?.('button')&&approval?.aimed(own)){e.preventDefault();approval.open();return;}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){keys.add(e.code);e.preventDefault();hum();}},opt);
  document.addEventListener('keyup',e=>keys.delete(e.code),opt);window.addEventListener('blur',()=>keys.clear(),opt);
  const resize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();};resize();window.addEventListener('resize',resize,opt);
+ const approval=single?null:createApprovalStation({world,camera,root,client,getRoom,answer:onAnswerRequest,onOpen:()=>{keys.clear();drag=null;},idleNote:()=>seasonPhase()==='newyear'?'HAPPY NEW YEAR 2027':inCountdownWindow()?'NEW YEAR IN '+formatClock(msToNewYear()):null});
+ world.festive.dress(approval?.group??null);
  function drawRoster(){
   const r=room();if(single||!r)return;
   hud.querySelector('[data-code]').textContent=r.code?'ROOM '+r.code:'';
@@ -136,6 +147,8 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   motion.update(own.x,own.z);
   const w=roomToWorld(own.x,own.z);
   camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');
+  approval?.update(dt,clock,own);
+  world.festive.update(dt,clock,own,camera);ny.update();
   // Single Player: a few steps into the map, hand over to the game at exactly this spot and heading.
   if(single&&motion.crossed&&w.x>=-28.3&&!handed){handed=true;try{onCross({x:w.x,z:w.z,yaw:own.yaw+M2_STAGE_YAW});}catch(e){console.error(e);}}
   const open01=open?1:0;
@@ -155,7 +168,8 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
    if(asset&&avatarLib){for(const m of r.members){if(m.id===client.id)continue;if(!avatars.has(m.id)){const a=avatarLib.createPlayerAvatar(asset,m);avatars.set(m.id,a);world.group.add(a.root);}avatars.get(m.id).update({...(poses.get(m.id)?.sample(now/1000)??{...world.spawn(m.slot),torch:false,status:'alive'}),interpolated:true},dt);}
     for(const [id,a] of avatars)if(!r.members.some(m=>m.id===id)){a.dispose();avatars.delete(id);poses.delete(id);remoteZ.delete(id);}}
   }
-  hint.textContent=clock<msgUntil?msg:motion.crossed?(single?'':'Waiting for everyone to cross…'):open?'The wall is open. Walk through the light.':single?'':'The wall stays sealed until everyone is ready.';
+  const festiveHint=approval?.busy||approval?.aimed(own)?'':world.festive.hover(camera,document.pointerLockElement||!ptr.x?null:ndcOf({clientX:ptr.x,clientY:ptr.y}));
+  hint.textContent=approval?.busy?'':approval?.aimed(own)?'':festiveHint||(clock<msgUntil?msg:motion.crossed?(single?'':'Waiting for everyone to cross…'):open?'The wall is open. Walk through the light.':single?'':'The wall stays sealed until everyone is ready.');
   renderer.render(world.scene,camera);requestAnimationFrame(frame);
  };
  requestAnimationFrame(frame);
@@ -164,5 +178,5 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   dispose({freeze=false}={}){
    if(disposed)return;disposed=true;
    if(freeze){try{renderer.render(world.scene,camera);const img=new Image();img.className='m2-stage-freeze';img.src=renderer.domElement.toDataURL('image/jpeg',.85);document.body.append(img);setTimeout(()=>{img.style.opacity='0';setTimeout(()=>img.remove(),500);},900);}catch{}}
-   abort.abort();unsub?.();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
+   abort.abort();approval?.dispose();ny.dispose();unsub?.();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
 }

@@ -72,6 +72,7 @@ export function createLobbyClient(options = {}) {
   const tabSession=createTabAuthOptions(),restoreSession=options.restoreSession??tabSession.restoreSession,recoveryRooms=new Set();
   const listeners = new Set();
   const lastSent = new Map(), inFlight = new Set(), inputSequences = new Map(), actionSequences = new Map();
+  let accessToken = null, authWatch = null;
   let db = options.client, id = null, connected = false, connecting = null, generation = 0;
   let closing = Promise.resolve(),recoveryPromise=null,suspending=false;
   let channel = null, cancelSubscription = null, pollTimer = null, heartbeatTimer = null, room = null, roomJson = '', requestJson = '';
@@ -251,6 +252,10 @@ export function createLobbyClient(options = {}) {
         if (result.error) throw result.error;
         if (currentGeneration !== generation) return;
         id = result.data?.user?.id;
+        // Kept ready because a closing tab has no time to look the token up.
+        accessToken = result.data?.session?.access_token || (await db.auth.getSession?.())?.data?.session?.access_token || null;
+        if (currentGeneration !== generation) return;
+        authWatch ||= db.auth.onAuthStateChange?.((_event, session) => { if (session?.access_token) accessToken = session.access_token; }) || null;
         if (!id) throw new Error('Supabase authentication did not return a player identity.');
         // Diagnose an absent migration before Realtime can report a generic
         // subscription error for its missing tables. This RPC is read only.
@@ -283,7 +288,7 @@ export function createLobbyClient(options = {}) {
         pollTimer = setInterval(backgroundRefresh, 5000);
         heartbeatTimer = setInterval(() => {
           rpc('game_heartbeat').then(backgroundRefresh).catch(error => emit(normalizeError(error)));
-        }, 15000);
+        }, 10000);
         pollTimer.unref?.(); heartbeatTimer.unref?.();
         emit({ type: 'connection', status: 'connected' });
       })().catch(error => {
@@ -339,6 +344,13 @@ export function createLobbyClient(options = {}) {
         roomJson=JSON.stringify(room);emit({type:'lobby',lobby:room});emit({type:'recovered',lobby:room,snapshot:data.snapshot,serverNow:data.serverNow});emit({type:'connection',status:'connected'});return data;
       }catch(error){if(currentGeneration===generation){if(error.message==='NOT_MEMBER'||error.message==='ROOM_NOT_FOUND')clearRoom();else emit({type:'connection',status:'reconnecting'});}throw new Error(normalizeError(error).message,{cause:error});
       }finally{if(currentGeneration===generation)recoveryPromise=null;}})();return recoveryPromise;
+    },
+    // Last-moment leave for a closing tab: one keepalive request, sent synchronously.
+    abandon() {
+      if (!connected || !accessToken || !url || !key) return false;
+      const fetcher = options.fetch ?? globalThis.fetch;
+      void fetcher(`${url}/rest/v1/rpc/game_leave`, { method: 'POST', keepalive: true, headers: { apikey: key, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: '{}' })?.catch?.(() => {});
+      return true;
     },
     close({leave=true,checkpoint}={}) {
       const wasConnected = connected,wasOwner=room?.status==='running'&&room.ownerId===id;suspending=!leave;
