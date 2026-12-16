@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {createBackroomsWorld} from './backrooms-world.js';
+import {createBackroomsPlayer} from './backrooms-player.js';
+import {BACKROOMS_PLAYER_MODEL} from './backrooms-player-config.js';
 import {createPoseBuffer} from './coop-motion.js';
 import {moveInWorld} from './level.js';
 import {gamePreferences} from './preferences.js';
@@ -83,7 +85,7 @@ function buildStage(){
  const hairLight=new THREE.PointLight(0xffd7a1,.25,5,2);hairLight.position.set(0,1.5,-HZ+.5);group.add(hairLight);
  const festive=createLobbyFestive({group,H,HX,HZ,colliders,lights,reduced:()=>reducedMotion()});
  return {level,scene,group,colliders,lights,hairMat,glowMat,hairLight,festive,
-  spawn:slot=>({x:-3+(slot%4)*2,z:4.9,yaw:0,pitch:0}),
+  spawn:slot=>({x:-3+(slot%4)*2,z:4.1,yaw:0,pitch:0}),
   dispose(){festive.dispose();for(const o of own)o.dispose?.();level.dispose();}};
 }
 
@@ -109,16 +111,26 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
  root.append(hud);
  const hint=hud.querySelector('[data-hint]'),roster=hud.querySelector('[data-roster]'),actions=hud.querySelector('.m2-stage-actions');
  const btn=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',fn);actions.append(b);return b;};
- let readyBtn=null;
- if(single){if(onBack)btn('← Back',()=>onBack());}
- else{readyBtn=btn('Ready',()=>onReady?.(!me()?.ready),'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());if(voicePanel)hud.append(voicePanel);}
+ let readyBtn=null,viewBtn=null,thirdPersonView=true;
+ const updateViewButton=()=>{if(viewBtn)viewBtn.textContent='View: '+(thirdPersonView?'Third person':'First person');};
+ const toggleView=()=>{thirdPersonView=!thirdPersonView;updateViewButton();};
+ if(single){if(onBack)btn('← Back',()=>onBack());viewBtn=btn('View: Third person',toggleView);}
+ else{readyBtn=btn('Ready',()=>onReady?.(!me()?.ready),'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());viewBtn=btn('View: Third person',toggleView);if(voicePanel)hud.append(voicePanel);}
  const keys=new Set(),abort=new AbortController(),opt={signal:abort.signal};
  let msg='',msgUntil=0,drag=null,dragged=0,disposed=false,last=performance.now(),clock=0,sendClock=0,handed=false,audio=null,wasOpen=false,startSentAt=-Infinity,rosterKey='';
- const avatars=new Map(),poses=new Map(),remoteZ=new Map();let asset=null,avatarLib=null;
- if(!single)import('./player-avatar.js').then(async lib=>{avatarLib=lib;asset=await lib.loadPlayerAvatarAsset();}).catch(()=>{});
+ const avatars=new Map(),poses=new Map(),remoteZ=new Map();
+ const selfAvatar=createBackroomsPlayer(world.group,{url:BACKROOMS_PLAYER_MODEL,onError:()=>{if(!disposed){msg='The new hazmat suit could not load.';msgUntil=clock+5;}}});
  const unsub=client?.subscribe?.(e=>{if(e.type==='waitingPose'&&room()?.members.some(m=>m.id===e.playerId)){remoteZ.set(e.playerId,e.pose.z);if(!poses.has(e.playerId))poses.set(e.playerId,createPoseBuffer({delay:.13,adaptive:true}));poses.get(e.playerId).push(performance.now()/1000,{...e.pose,height:0,status:'alive'});}});
  function hum(){if(audio||!window.AudioContext)return;try{const c=new AudioContext(),g=c.createGain();g.gain.value=.05*(gamePreferences().volume??1);g.connect(c.destination);for(const f of [60,120.5,181]){const o=c.createOscillator();o.frequency.value=f;const v=c.createGain();v.gain.value=f===60?.6:.2;o.connect(v);v.connect(g);o.start();}audio={c,g};}catch{}}
  const look=(x,y)=>{const s=.0021*(gamePreferences().sensitivity??1);own.yaw-=x*s;own.pitch=Math.max(-1.3,Math.min(1.3,own.pitch-y*s));};
+ function updateStageCamera(){
+  if(!thirdPersonView){camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');return;}
+  const back=1.85,shoulder=.42;
+  const cameraX=own.x+Math.sin(own.yaw)*back+Math.cos(own.yaw)*shoulder;
+  const cameraZ=own.z+Math.cos(own.yaw)*back-Math.sin(own.yaw)*shoulder;
+  camera.position.set(THREE.MathUtils.clamp(cameraX,-5.05,5.05),2.15,THREE.MathUtils.clamp(cameraZ,-6.05,6.05));
+  camera.rotation.set(own.pitch-.18,own.yaw,0,'YXZ');
+ }
  const ndcOf=e=>{const b=renderer.domElement.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width)*2-1,y:-(((e.clientY-b.top)/b.height)*2-1)};};
  renderer.domElement.addEventListener('click',e=>{hum();if(approval?.busy)return;if(dragged<8&&approval?.aimed(own)){approval.open();return;}if(dragged<8)world.festive.click(camera,document.pointerLockElement?null:ndcOf(e));try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}},opt);
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);},opt);
@@ -143,10 +155,12 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   const input={forward:Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),right:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))};
   const before={x:own.x,z:own.z};
   for(let left=dt;left>0;left-=.025)Object.assign(own,moveInWorld(own,input,own.yaw,Math.min(.025,left),motion.canMove,2.5));
-  own.moving=Math.hypot(own.x-before.x,own.z-before.z)>.001;
+  const ownSpeed=dt>0?Math.hypot(own.x-before.x,own.z-before.z)/dt:0;
+  own.moving=ownSpeed>.05;
   motion.update(own.x,own.z);
   const w=roomToWorld(own.x,own.z);
-  camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');
+  selfAvatar.update({x:own.x,y:0,z:own.z,speed:ownSpeed,sprint:false,crouch:false},dt,{yaw:own.yaw,pitch:own.pitch,thirdPerson:thirdPersonView});
+  updateStageCamera();
   approval?.update(dt,clock,own);
   world.festive.update(dt,clock,own,camera);ny.update();
   // Single Player: a few steps into the map, hand over to the game at exactly this spot and heading.
@@ -165,8 +179,16 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
     const done=new Set(r.members.filter(m=>m.id===client.id||hasCrossed(remoteZ.get(m.id))).map(m=>m.id));
     if(everyoneCrossed(r,done)){startSentAt=clock;onAllCrossed();}
    }
-   if(asset&&avatarLib){for(const m of r.members){if(m.id===client.id)continue;if(!avatars.has(m.id)){const a=avatarLib.createPlayerAvatar(asset,m);avatars.set(m.id,a);world.group.add(a.root);}avatars.get(m.id).update({...(poses.get(m.id)?.sample(now/1000)??{...world.spawn(m.slot),torch:false,status:'alive'}),interpolated:true},dt);}
-    for(const [id,a] of avatars)if(!r.members.some(m=>m.id===id)){a.dispose();avatars.delete(id);poses.delete(id);remoteZ.delete(id);}}
+   const present=new Set();
+   for(const m of r.members){
+    if(m.id===client.id)continue;
+    present.add(m.id);
+    let avatar=avatars.get(m.id);
+    if(!avatar){avatar=createBackroomsPlayer(world.group,{url:BACKROOMS_PLAYER_MODEL,onError:()=>{if(!disposed){msg='A teammate hazmat suit could not load.';msgUntil=clock+5;}}});avatars.set(m.id,avatar);}
+    const pose=poses.get(m.id)?.sample(now/1000)??{...world.spawn(m.slot),height:0,moving:false};
+    avatar.update({x:pose.x,y:pose.height??0,z:pose.z,speed:pose.moving?2.5:0,sprint:false,crouch:false},dt,{yaw:pose.yaw,pitch:pose.pitch,thirdPerson:true});
+   }
+   for(const [id,avatar] of avatars)if(!present.has(id)){avatar.dispose();avatars.delete(id);poses.delete(id);remoteZ.delete(id);}
   }
   const festiveHint=approval?.busy||approval?.aimed(own)?'':world.festive.hover(camera,document.pointerLockElement||!ptr.x?null:ndcOf({clientX:ptr.x,clientY:ptr.y}));
   hint.textContent=approval?.busy?'':approval?.aimed(own)?'':festiveHint||(clock<msgUntil?msg:motion.crossed?(single?'':'Waiting for everyone to cross…'):open?'The wall is open. Walk through the light.':single?'':'The wall stays sealed until everyone is ready.');
@@ -178,5 +200,5 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   dispose({freeze=false}={}){
    if(disposed)return;disposed=true;
    if(freeze){try{renderer.render(world.scene,camera);const img=new Image();img.className='m2-stage-freeze';img.src=renderer.domElement.toDataURL('image/jpeg',.85);document.body.append(img);setTimeout(()=>{img.style.opacity='0';setTimeout(()=>img.remove(),500);},900);}catch{}}
-   abort.abort();approval?.dispose();ny.dispose();unsub?.();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
+   abort.abort();approval?.dispose();ny.dispose();unsub?.();selfAvatar.dispose();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
 }
