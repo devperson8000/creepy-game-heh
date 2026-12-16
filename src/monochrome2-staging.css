@@ -45,3 +45,8 @@
 @media (prefers-reduced-motion:reduce){.m2-crt,.m2-crt-screen::after,.m2-crt-alert{animation:none}}
 .m2-crt-screen:focus{outline:none}
 @media (pointer:coarse){.m2-crt footer{display:none}}
+
+/* Keep the staging-room view toggle accessible beside the multiplayer controls on narrow screens. */
+.m2-stage-actions{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 36px)}
+.m2-stage-actions button{white-space:nowrap}
+@media(max-width:600px){.m2-stage-actions{gap:5px}.m2-stage-actions button{font-size:11px;padding:8px 11px;letter-spacing:.1em}}
