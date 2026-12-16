@@ -248,9 +248,10 @@
 .lobby-menu[data-screen="mode"] .lobby-mode-detail {
   color: #b5c1af;
 }
-.lobby-menu[data-screen="mode"] .lobby-mode-arrow,
-.lobby-menu[data-screen="mode"] .lobby-mode-arrow::after {
+.lobby-menu[data-screen="mode"] .lobby-mode-arrow {
   border-color: #d9bf81;
+}
+.lobby-menu[data-screen="mode"] .lobby-mode-arrow::after {
   background-color: #d9bf81;
 }
 .lobby-menu[data-screen="mode"] .lobby-right-stack {
