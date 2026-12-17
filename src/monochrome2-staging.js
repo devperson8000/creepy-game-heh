@@ -111,26 +111,15 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
  root.append(hud);
  const hint=hud.querySelector('[data-hint]'),roster=hud.querySelector('[data-roster]'),actions=hud.querySelector('.m2-stage-actions');
  const btn=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',fn);actions.append(b);return b;};
- let readyBtn=null,viewBtn=null,thirdPersonView=true;
- const updateViewButton=()=>{if(viewBtn)viewBtn.textContent='View: '+(thirdPersonView?'Third person':'First person');};
- const toggleView=()=>{thirdPersonView=!thirdPersonView;updateViewButton();};
- if(single){if(onBack)btn('← Back',()=>onBack());viewBtn=btn('View: Third person',toggleView);}
- else{readyBtn=btn('Ready',()=>onReady?.(!me()?.ready),'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());viewBtn=btn('View: Third person',toggleView);if(voicePanel)hud.append(voicePanel);}
+ let readyBtn=null;
+ if(single){if(onBack)btn('← Back',()=>onBack());}
+ else{readyBtn=btn('Ready',()=>onReady?.(!me()?.ready),'m2-stage-ready');if(onInvite)btn('Invite friends',()=>onInvite());btn('Leave',()=>onLeave?.());if(voicePanel)hud.append(voicePanel);}
  const keys=new Set(),abort=new AbortController(),opt={signal:abort.signal};
  let msg='',msgUntil=0,drag=null,dragged=0,disposed=false,last=performance.now(),clock=0,sendClock=0,handed=false,audio=null,wasOpen=false,startSentAt=-Infinity,rosterKey='';
  const avatars=new Map(),poses=new Map(),remoteZ=new Map();
- const selfAvatar=createBackroomsPlayer(world.group,{url:BACKROOMS_PLAYER_MODEL,onError:()=>{if(!disposed){msg='The new hazmat suit could not load.';msgUntil=clock+5;}}});
  const unsub=client?.subscribe?.(e=>{if(e.type==='waitingPose'&&room()?.members.some(m=>m.id===e.playerId)){remoteZ.set(e.playerId,e.pose.z);if(!poses.has(e.playerId))poses.set(e.playerId,createPoseBuffer({delay:.13,adaptive:true}));poses.get(e.playerId).push(performance.now()/1000,{...e.pose,height:0,status:'alive'});}});
  function hum(){if(audio||!window.AudioContext)return;try{const c=new AudioContext(),g=c.createGain();g.gain.value=.05*(gamePreferences().volume??1);g.connect(c.destination);for(const f of [60,120.5,181]){const o=c.createOscillator();o.frequency.value=f;const v=c.createGain();v.gain.value=f===60?.6:.2;o.connect(v);v.connect(g);o.start();}audio={c,g};}catch{}}
  const look=(x,y)=>{const s=.0021*(gamePreferences().sensitivity??1);own.yaw-=x*s;own.pitch=Math.max(-1.3,Math.min(1.3,own.pitch-y*s));};
- function updateStageCamera(){
-  if(!thirdPersonView){camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');return;}
-  const back=1.85,shoulder=.42;
-  const cameraX=own.x+Math.sin(own.yaw)*back+Math.cos(own.yaw)*shoulder;
-  const cameraZ=own.z+Math.cos(own.yaw)*back-Math.sin(own.yaw)*shoulder;
-  camera.position.set(THREE.MathUtils.clamp(cameraX,-5.05,5.05),2.15,THREE.MathUtils.clamp(cameraZ,-6.05,6.05));
-  camera.rotation.set(own.pitch-.18,own.yaw,0,'YXZ');
- }
  const ndcOf=e=>{const b=renderer.domElement.getBoundingClientRect();return {x:((e.clientX-b.left)/b.width)*2-1,y:-(((e.clientY-b.top)/b.height)*2-1)};};
  renderer.domElement.addEventListener('click',e=>{hum();if(approval?.busy)return;if(dragged<8&&approval?.aimed(own)){approval.open();return;}if(dragged<8)world.festive.click(camera,document.pointerLockElement?null:ndcOf(e));try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}},opt);
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);},opt);
@@ -155,12 +144,10 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   const input={forward:Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),right:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))};
   const before={x:own.x,z:own.z};
   for(let left=dt;left>0;left-=.025)Object.assign(own,moveInWorld(own,input,own.yaw,Math.min(.025,left),motion.canMove,2.5));
-  const ownSpeed=dt>0?Math.hypot(own.x-before.x,own.z-before.z)/dt:0;
-  own.moving=ownSpeed>.05;
+  own.moving=Math.hypot(own.x-before.x,own.z-before.z)>.001;
   motion.update(own.x,own.z);
   const w=roomToWorld(own.x,own.z);
-  selfAvatar.update({x:own.x,y:0,z:own.z,speed:ownSpeed,sprint:false,crouch:false},dt,{yaw:own.yaw,pitch:own.pitch,thirdPerson:thirdPersonView});
-  updateStageCamera();
+  camera.position.set(own.x,1.65,own.z);camera.rotation.set(own.pitch,own.yaw,0,'YXZ');
   approval?.update(dt,clock,own);
   world.festive.update(dt,clock,own,camera);ny.update();
   // Single Player: a few steps into the map, hand over to the game at exactly this spot and heading.
@@ -200,5 +187,5 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   dispose({freeze=false}={}){
    if(disposed)return;disposed=true;
    if(freeze){try{renderer.render(world.scene,camera);const img=new Image();img.className='m2-stage-freeze';img.src=renderer.domElement.toDataURL('image/jpeg',.85);document.body.append(img);setTimeout(()=>{img.style.opacity='0';setTimeout(()=>img.remove(),500);},900);}catch{}}
-   abort.abort();approval?.dispose();ny.dispose();unsub?.();selfAvatar.dispose();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
+   abort.abort();approval?.dispose();ny.dispose();unsub?.();for(const a of avatars.values())a.dispose();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock?.();try{audio?.c.close();}catch{}world.dispose();renderer.dispose();root.remove();}};
 }
