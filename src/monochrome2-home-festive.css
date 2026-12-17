@@ -1,0 +1,25 @@
+.m2x{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.m2-home-xmas .m2-home-menu{border-color:#f4d36a99;box-shadow:0 22px 65px #0807039c,0 0 0 3px #9d1b20,0 0 34px #ffb34733}
+.m2-home-xmas .m2-home-menu:before{width:6px;background:repeating-linear-gradient(135deg,#c4161c 0 9px,#fbf8ee 9px 18px)}
+.m2x-garland{height:12px;margin:-14px 0 14px;border-radius:8px;background:
+ radial-gradient(circle,#e0242b 0 3px,transparent 4px) 0 0/46px 12px,
+ repeating-linear-gradient(60deg,#1f6b3a 0 4px,#2c8a4a 4px 7px,#175230 7px 10px)}
+.m2-home-xmas .m2-home-option{position:relative}
+.m2x-hat{position:absolute;top:-27px;left:-20px;width:66px;height:53px;transform:rotate(-24deg) scaleX(-1);pointer-events:none;filter:drop-shadow(0 3px 3px #0008)}
+.m2x-lights{position:absolute;top:0;left:-1%;right:-1%;display:flex;justify-content:space-between;border-top:2px solid #173d25}
+.m2x-lights i{width:11px;height:17px;margin-top:var(--y);border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--c);box-shadow:0 0 14px 4px var(--c);position:relative;animation:m2x-twinkle 1.8s var(--d) infinite ease-in-out}
+.m2x-lights i:before{content:"";position:absolute;left:3px;bottom:100%;width:5px;height:6px;background:#173d25}
+.m2x-wreath{position:absolute;top:58px;right:clamp(20px,7vw,110px);width:clamp(80px,11vw,150px);filter:drop-shadow(0 8px 10px #0009)}
+.m2x-tree{position:absolute;right:2vw;bottom:0;width:clamp(150px,24vw,330px);filter:drop-shadow(0 0 22px #ffd23f40)}
+.m2x-bulb{animation:m2x-twinkle 1.6s var(--d) infinite ease-in-out;filter:drop-shadow(0 0 4px currentColor)}
+.m2x-greeting{position:absolute;top:66px;left:66%;transform:translateX(-50%);margin:0;text-align:center;white-space:nowrap;color:#fff6dc;font:italic 700 clamp(24px,3.6vw,48px)/1.1 Georgia,serif;text-shadow:0 0 18px #ff4b3e,0 3px 6px #000}
+.m2x-greeting small{display:block;font:10px/2 ui-monospace,monospace;letter-spacing:.4em;text-shadow:0 1px 4px #000}
+.m2x-snow i{position:absolute;top:-10px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.8;animation:m2x-fall var(--t) var(--d) linear infinite}
+.m2-home-xmas .m2-home-corner-note{display:none}
+@keyframes m2x-twinkle{50%{opacity:.45}}
+@keyframes m2x-fall{to{transform:translate(var(--w),105vh)}}
+@media(max-width:760px){
+ .m2x-greeting,.m2x-wreath{display:none}
+ .m2x-tree{width:110px;right:0;opacity:.85}
+}
+@media(prefers-reduced-motion:reduce){.m2x-snow{display:none}.m2x-lights i,.m2x-bulb{animation:none}}

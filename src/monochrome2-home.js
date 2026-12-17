@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {createBackroomsWorld} from './backrooms-world.js';
 import './monochrome2-home.css';
+import {decorateMonochrome2Home} from './monochrome2-home-festive.js';
 
 /**
  * Render a still from the real Level 0 world for the menu backdrop.
@@ -75,6 +76,7 @@ export function showMonochrome2Home({onSingle,onMulti,onBack}={}){
   '<div class="m2-home-corner-note" aria-hidden="true"><span>PROPERTY OF NO ONE</span><i></i><span>ROOM COUNT: UNKNOWN</span></div>';
  document.body.classList.add('overlay-open');
  document.body.append(root);
+ decorateMonochrome2Home(root);
  renderLevelZeroBackdrop(root.querySelector('.m2-home-background'));
 
  let closed=false;

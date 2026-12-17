@@ -4,6 +4,7 @@ import {createBackroomsPlayer} from './backrooms-player.js';
 import {BACKROOMS_PLAYER_MODEL} from './backrooms-player-config.js';
 import {createPoseBuffer} from './coop-motion.js';
 import {moveInWorld} from './level.js';
+import {BACKROOMS_SPEED} from './backrooms-round.js';
 import {gamePreferences} from './preferences.js';
 import {STAGE,createStageMotion,wallOpen,hasCrossed,broadcastZ,everyoneCrossed} from './monochrome2-staging-logic.js';
 import {M2_STAGE_ORIGIN,M2_STAGE_YAW,roomToWorld,worldToRoom} from './monochrome2-start.js';
@@ -77,14 +78,11 @@ function buildStage(){
  // Soft stains on the carpet (polygon-offset decals).
  const stain=new THREE.MeshBasicMaterial({map:canvasTex(128,128,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(45,36,12,.38)');r.addColorStop(1,'rgba(45,36,12,0)');g.fillStyle=r;g.fillRect(0,0,w,h);}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});own.push(stain);
  for(const [x,z,s] of [[-1.2,1.4,2.2],[3.4,4.2,1.6],[-3.8,-1.3,1.3]])mesh(new THREE.PlaneGeometry(s,s),stain,x,.004,z).rotation.x=-Math.PI/2;
- // The hairline: the trailer's stairwell crack (0.0022 m wide, warm white), centred on the wall, room side only.
- const hairMat=new THREE.MeshBasicMaterial({color:0xffd99a,transparent:true,opacity:.5,toneMapped:false,depthWrite:false});own.push(hairMat);
- mesh(new THREE.BoxGeometry(.0022,H-.34,.004),hairMat,0,(H-.34)/2+.17,-HZ+.003);
- const glowMat=new THREE.MeshBasicMaterial({map:canvasTex(64,8,(g,w,h)=>{const r=g.createLinearGradient(0,0,w,0);r.addColorStop(0,'rgba(255,217,154,0)');r.addColorStop(.5,'rgba(255,217,154,1)');r.addColorStop(1,'rgba(255,217,154,0)');g.fillStyle=r;g.fillRect(0,0,w,h);}),transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});own.push(glowMat);
- mesh(new THREE.PlaneGeometry(.18,H-.34),glowMat,0,(H-.34)/2+.17,-HZ+.0015);
- const hairLight=new THREE.PointLight(0xffd7a1,.25,5,2);hairLight.position.set(0,1.5,-HZ+.5);group.add(hairLight);
+ // The slit: a razor-thin white gap from floor to ceiling. No glow plane and no light, so nothing floods out of it.
+ const slitMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false});own.push(slitMat);
+ mesh(new THREE.BoxGeometry(.006,H,.004),slitMat,0,H/2,-HZ+.003);
  const festive=createLobbyFestive({group,H,HX,HZ,colliders,lights,reduced:()=>reducedMotion()});
- return {level,scene,group,colliders,lights,hairMat,glowMat,hairLight,festive,
+ return {level,scene,group,colliders,lights,festive,
   spawn:slot=>({x:-3+(slot%4)*2,z:4.1,yaw:0,pitch:0}),
   dispose(){festive.dispose();for(const o of own)o.dispose?.();level.dispose();}};
 }
@@ -143,7 +141,7 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   const r=room(),open=wallOpen({single,room:r});
   const input={forward:Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),right:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))};
   const before={x:own.x,z:own.z};
-  for(let left=dt;left>0;left-=.025)Object.assign(own,moveInWorld(own,input,own.yaw,Math.min(.025,left),motion.canMove,2.5));
+  for(let left=dt;left>0;left-=.025)Object.assign(own,moveInWorld(own,input,own.yaw,Math.min(.025,left),motion.canMove,BACKROOMS_SPEED.walk));
   own.moving=Math.hypot(own.x-before.x,own.z-before.z)>.001;
   motion.update(own.x,own.z);
   const w=roomToWorld(own.x,own.z);
@@ -153,8 +151,6 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
   // Single Player: a few steps into the map, hand over to the game at exactly this spot and heading.
   if(single&&motion.crossed&&w.x>=-28.3&&!handed){handed=true;try{onCross({x:w.x,z:w.z,yaw:own.yaw+M2_STAGE_YAW});}catch(e){console.error(e);}}
   const open01=open?1:0;
-  world.hairMat.opacity=(open01?.95:.4+.12*Math.sin(clock*1.7))*(.85+.15*Math.sin(clock*9.1)*Math.sin(clock*2.3));
-  world.glowMat.opacity=open01?.42:.16;world.hairLight.intensity=open01?1.3:.25;
   if(open&&!wasOpen&&audio){try{const o=audio.c.createOscillator(),g=audio.c.createGain(),t=audio.c.currentTime;o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(260,t+1.4);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);o.connect(g);g.connect(audio.c.destination);o.start();o.stop(t+1.7);}catch{}}
   wasOpen=open;
   world.lights[0].intensity=5+(Math.sin(clock*37)>.93?-3.5:0)+Math.sin(clock*3)*.25;
@@ -173,7 +169,7 @@ export function createMonochrome2Staging({client=null,getRoom=()=>null,onCross=(
     let avatar=avatars.get(m.id);
     if(!avatar){avatar=createBackroomsPlayer(world.group,{url:BACKROOMS_PLAYER_MODEL,onError:()=>{if(!disposed){msg='A teammate hazmat suit could not load.';msgUntil=clock+5;}}});avatars.set(m.id,avatar);}
     const pose=poses.get(m.id)?.sample(now/1000)??{...world.spawn(m.slot),height:0,moving:false};
-    avatar.update({x:pose.x,y:pose.height??0,z:pose.z,speed:pose.moving?2.5:0,sprint:false,crouch:false},dt,{yaw:pose.yaw,pitch:pose.pitch,thirdPerson:true});
+    avatar.update({x:pose.x,y:pose.height??0,z:pose.z,speed:pose.moving?BACKROOMS_SPEED.walk:0,sprint:false,crouch:false},dt,{yaw:pose.yaw,pitch:pose.pitch,thirdPerson:true});
    }
    for(const [id,avatar] of avatars)if(!present.has(id)){avatar.dispose();avatars.delete(id);poses.delete(id);remoteZ.delete(id);}
   }
