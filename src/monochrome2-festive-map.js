@@ -41,16 +41,6 @@ export function createMapFestive({world,event=null,reduced=()=>false}){
    const bauble=new THREE.Mesh(t(new THREE.SphereGeometry(.07,10,8)),t(new THREE.MeshStandardMaterial({color:COLORS.red,metalness:.7,roughness:.2})));bauble.position.set(s.x-tx*.6+s.nx*.5,.07,s.z-tz*.6+s.nz*.5);holder.add(bauble);
   });
   updaters.push((time,dt)=>{trees.forEach(({tree,live},i)=>{const flick=live?(.25+.2*Math.sin(time*2.9+i)+(Math.sin(time*23+i*5)>.9?-.25:0)):0;tree.update(time+i,dt,Math.max(0,flick));tree.glow.material.opacity=Math.max(0,flick*.5);});});
-  // Slow snow around the player.
-  const N=170,pos=new Float32Array(N*3),spread=18,sg=t(new THREE.BufferGeometry());
-  for(let i=0;i<N;i++)pos.set([(r0()-.5)*spread,r0()*3.2,(r0()-.5)*spread],i*3);
-  sg.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
-  const snow=new THREE.Points(sg,t(new THREE.PointsMaterial({color:0xf2f4ff,size:.032,transparent:true,opacity:.38,depthWrite:false,sizeAttenuation:true})));snow.frustumCulled=false;holder.add(snow);
-  updaters.push((time,dt,player)=>{
-   snow.position.set(player.x,0,player.z);
-   if(!reduced())for(let i=0;i<N;i++){const k=i*3;pos[k+1]-=dt*(.18+.1*((i*7)%5)/5);pos[k]+=Math.sin(time*.4+i)*dt*.05;if(pos[k+1]<0)pos[k+1]+=3.2;}
-   sg.attributes.position.needsUpdate=true;
-  });
   return {holder,updaters,dispose(){scene.remove(holder);t.dispose();}};
  }
 
