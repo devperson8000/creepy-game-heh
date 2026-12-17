@@ -220,36 +220,11 @@
 .lobby-menu[data-screen="mode"] .lobby-mode-card::before {
   content: "";
   position: absolute;
-  z-index: 0;
+  z-index: -1;
   inset: 0 auto 0 0;
   width: 3px;
   background: linear-gradient(180deg, #d3b875, #b84940 52%, #315e42);
   opacity: .9;
-}
-/* Visible festive trim on the two entry cards. Keep the text and arrow above it. */
-.lobby-menu[data-screen="mode"] .lobby-mode-card::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  opacity: .95;
-  background:
-    radial-gradient(circle at 58% 12px, #f5d88d 0 2px, #f5d88d88 3px, transparent 8px),
-    radial-gradient(circle at 69% 19px, #bd4941 0 4px, #e5c987 4.8px 5.8px, transparent 7px),
-    radial-gradient(circle at 80% 23px, #6caa78 0 3px, #6caa7880 4px, transparent 8px),
-    radial-gradient(circle at 90% 15px, #f5d88d 0 2px, #f5d88d88 3px, transparent 8px),
-    radial-gradient(ellipse 43% 34px at 76% -4px, transparent 67%, #426a48 69% 73%, transparent 76%),
-    radial-gradient(circle at 86% 83%, #bd4941 0 4px, #e5c987 4.8px 5.8px, transparent 7px),
-    radial-gradient(ellipse 17px 6px at 81% 86%, #527b50 0 65%, transparent 75%),
-    radial-gradient(ellipse 17px 6px at 91% 91%, #527b50 0 65%, transparent 75%);
-}
-.lobby-menu[data-screen="mode"] .lobby-mode-card > :not(.lobby-mode-arrow) {
-  position: relative;
-  z-index: 1;
-}
-.lobby-menu[data-screen="mode"] .lobby-mode-card > .lobby-mode-arrow {
-  z-index: 1;
 }
 .lobby-menu[data-screen="mode"] .lobby-mode-card:last-child {
   background:
